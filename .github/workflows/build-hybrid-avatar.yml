@@ -1,9 +1,9 @@
-name: Fix Hair Fringe & Rebuild Hybrid Avatar
+name: Build Square Dual-Theme Hybrid Avatar v3
 
 on:
   push:
     paths:
-      - ".github/workflows/fix-hair-fringe.yml"
+      - ".github/workflows/build-hybrid-avatar-v3.yml"
       - "input/**"
   workflow_dispatch:
     inputs:
@@ -24,19 +24,19 @@ permissions:
   contents: write
 
 jobs:
-  build-hybrid-clean:
+  build-hybrid-v3:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Write upgraded scripts/build_hybrid_avatar.py (zero-fringe hair)
+      - name: Write scripts/build_hybrid_avatar.py (v3 square + clean bottom + dual-mode XML)
         run: |
           mkdir -p scripts
           cat << 'PYEOF' > scripts/build_hybrid_avatar.py
           #!/usr/bin/env python3
-          """Hybrid Avatar v2: Zero-fringe lossless Head/Hair/Neck/Lips + Black Shirt-Ink PNG over Dynamic XML/SVG BG, Pattern & Shirt."""
+          """Hybrid Avatar v3: Square lossless PNG Head/Hair/Neck/Lips + Black Shirt-Ink over Light/Dark Themeable XML/SVG."""
           import base64, json, os, re, subprocess, tempfile, time
           from concurrent.futures import ThreadPoolExecutor
           from pathlib import Path
@@ -64,20 +64,23 @@ jobs:
           NUM_RE = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
           ANS = "http://schemas.android.com/apk/res/android"
           SNS = "http://www.w3.org/2000/svg"
+
+          # Exact 13 Material You Monet themes matching portfolio index.html
+          # (id, label, l_bg, l_pri, l_pc, l_sc, l_tc, d_bg, d_pri, d_pc, d_sc, d_tc)
           THEMES = [
-              ("Purple","#78527c","#f5c5f7","#e0bbe1","#644667","#463647"),
-              ("Lavender","#5b5a84","#dad8ff","#c8c6f6","#48476e","#39394a"),
-              ("Blue","#3f5c96","#cedbff","#aec6ff","#354c7b","#353c4e"),
-              ("Sky","#0d6680","#afe3fa","#98d3ed","#00526a","#263f4a"),
-              ("Teal","#126b65","#9ce9e1","#88d6ce","#005651","#28413e"),
-              ("Green","#2f6a43","#abeab9","#9ad4a8","#205734","#2e4132"),
-              ("Matcha","#57642a","#d6e69e","#c3d28c","#46531c","#3a4026"),
-              ("Amber","#7e5705","#ffd99c","#f1c37c","#694700","#473b26"),
-              ("Coral","#944741","#ffd0cb","#ffb9b2","#7b3732","#523632"),
-              ("Orange","#904d2c","#ffd2bf","#ffb595","#763d21","#51362a"),
-              ("Pink","#8c455c","#ffcfdb","#ffb1c5","#753a4d","#50353c"),
-              ("Mocha","#7a5644","#f8d8c8","#f0c1aa","#654534","#483b35"),
-              ("Mono","#1a1a1a","#d8d8d8","#f2f2f2","#3d3d3d","#2c2c2c"),
+              ("purple",     "Purple",        "#fff7fa","#78527c","#f5c5f7","#f4dbf2","#ffd9df", "#110d11","#e0bbe1","#644667","#463647","#693843"),
+              ("lavender",   "Calm Lavender", "#fbf9fd","#5b5a84","#dad8ff","#e2e1f4","#ffd7f2", "#111116","#c8c6f6","#48476e","#39394a","#5b3b54"),
+              ("blue",       "Ocean Blue",    "#fbf9fd","#3f5c96","#cedbff","#dbe2fa","#fad8f9", "#101116","#aec6ff","#354c7b","#353c4e","#583c5b"),
+              ("sky",        "Pixel Sky",     "#f7fafc","#0d6680","#afe3fa","#cde7f2","#e1e0ff", "#0d1215","#98d3ed","#00526a","#263f4a","#414267"),
+              ("teal",       "Deep Teal",     "#f8faf9","#126b65","#9ce9e1","#cbe8e4","#cfe5ff", "#0d1212","#88d6ce","#005651","#28413e","#2b4863"),
+              ("green",      "Forest Green",  "#f9faf5","#2f6a43","#abeab9","#d1e8d3","#c2e9f4", "#0e120f","#9ad4a8","#205734","#2e4132","#184c57"),
+              ("matcha",     "Matcha Sage",   "#fafaee","#57642a","#d6e69e","#e0e6c7","#bdece0", "#11120c","#c3d28c","#46531c","#3a4026","#194e45"),
+              ("amber",      "Honey Amber",   "#fffaf3","#7e5705","#ffd99c","#f4e1c4","#d4eabb", "#15110b","#f1c37c","#694700","#473b26","#384b26"),
+              ("coral",      "Soft Coral",    "#fff8f7","#944741","#ffd0cb","#ffdad5","#ffddb1", "#17100f","#ffb9b2","#7b3732","#523632","#5c4114"),
+              ("orange",     "Terracotta",    "#fff9f7","#904d2c","#ffd2bf","#ffdbcc","#ede3ae", "#17100d","#ffb595","#763d21","#51362a","#4d4616"),
+              ("pink",       "Rose Pink",     "#fff8f8","#8c455c","#ffcfdb","#ffd9e1","#ffdcc5", "#171011","#ffb1c5","#753a4d","#50353c","#633c1e"),
+              ("mocha",      "Warm Mocha",    "#fff9f6","#7a5644","#f8d8c8","#f1e0d8","#e9e4b9", "#15110f","#f0c1aa","#654534","#483b35","#494724"),
+              ("monochrome", "Monochrome",    "#fbfbfb","#1a1a1a","#d8d8d8","#e4e4e4","#cfcfcf", "#0c0c0c","#f2f2f2","#3d3d3d","#2c2c2c","#474747"),
           ]
 
           ltag = lambda t: t.rsplit("}", 1)[-1] if isinstance(t, str) else ""
@@ -164,7 +167,7 @@ jobs:
               return sorted(out, key=lambda x: x[2], reverse=True)
 
           def defringe_despill_hair(hd_rgba, bg_reg, is_skin, bg_rgb, pat_rgb, y0, ph, W, H):
-              """Strip ALL lavender/pink fringes, trapped spike pockets, and despill purple tint in hair to neutral charcoal."""
+              """Strip lavender/pink fringes, trapped spike pockets, and despill purple tint in hair to neutral charcoal."""
               rgb = hd_rgba[..., :3].astype(np.float32)
               alpha = hd_rgba[..., 3].astype(np.float32)
               lab = rgb2lab(rgb / 255.0)
@@ -179,15 +182,10 @@ jobs:
               dir_a, dir_b = float(ref[1]) / ref_C, float(ref[2]) / ref_C
               proj_bg = A * dir_a + B * dir_b
 
-              # Tight face-only eye protection from central warm skin oval (never wide shoulder bbox)
               yy, xx = np.mgrid[0:H, 0:W]
               up_sk = is_skin & (yy < y0 + ph * 0.65)
               ul, un = ndimage.label(up_sk)
-              if un > 0:
-                  usz = ndimage.sum(up_sk, ul, range(1, un + 1))
-                  face_m = ul == (int(np.argmax(usz)) + 1)
-              else:
-                  face_m = up_sk
+              face_m = (ul == (int(np.argmax(ndimage.sum(up_sk, ul, range(1, un + 1)))) + 1)) if un > 0 else up_sk
               if face_m.any():
                   fys, fxs = np.where(face_m)
                   fy0, fy1, fx0, fx1 = int(fys.min()), int(fys.max()), int(fxs.min()), int(fxs.max())
@@ -215,56 +213,38 @@ jobs:
               dsp_m = np.zeros((H, W), bool)
 
               if bg_L >= 45.0:
-                  # Light lavender/pink bg: ANY bright non-skin bg-tinted pixel -> alpha=0 (fixes opaque L>=58 fringe)
-                  pure_bg = zone & (
-                      ((L >= 52.0) & ((proj_bg > 2.5) | (min_d < 110.0) | (C > 5.0)))
-                      | ((min_ab < 14.0) & (L >= 38.0))
-                  )
-                  alpha[pure_bg] = 0.0
-                  rem_m |= pure_bg
-
+                  pure_bg = zone & (((L >= 52.0) & ((proj_bg > 2.5) | (min_d < 110.0) | (C > 5.0))) | ((min_ab < 14.0) & (L >= 38.0)))
+                  alpha[pure_bg] = 0.0; rem_m |= pure_bg
                   near_open = ndimage.binary_dilation(bg_reg | pure_bg, iterations=max(12, W // 96))
                   aa = zone & (~pure_bg) & near_open & (proj_bg > 2.0) & (L > 10.0) & (L < 58.0)
                   if aa.any():
                       ua = np.clip((50.0 - L[aa]) / 40.0, 0.0, 1.0)
                       cp = np.clip((proj_bg[aa] - 2.5) / 18.0, 0.0, 0.70)
                       alpha[aa] = np.minimum(alpha[aa], ua * (1.0 - cp * 0.55) * 255.0)
-                      rgb[aa] = ink_c
-                      dsp_m |= aa
-
+                      rgb[aa] = ink_c; dsp_m |= aa
                   sweep = outer_rim & (alpha > 0) & (L > 26.0) & (proj_bg > 1.0)
                   if sweep.any():
                       alpha[sweep] = np.minimum(alpha[sweep], np.clip((48.0 - L[sweep]) / 22.0, 0.0, 1.0) * 255.0)
-                      rgb[sweep] = ink_c
-                      dsp_m |= sweep
+                      rgb[sweep] = ink_c; dsp_m |= sweep
               else:
-                  # Dark purple/colored bg
                   pure_bg = zone & (((min_d < 48.0) & (proj_bg > 5.0)) | ((min_ab < 12.0) & (L > 16.0)))
-                  alpha[pure_bg] = 0.0
-                  rem_m |= pure_bg
-
+                  alpha[pure_bg] = 0.0; rem_m |= pure_bg
                   near_open = ndimage.binary_dilation(bg_reg | pure_bg, iterations=max(12, W // 96))
                   aa = zone & (~pure_bg) & near_open & (proj_bg > 2.2)
                   if aa.any():
                       vec = ink_c - bg_rgb; vn2 = max(1.0, float(np.dot(vec, vec)))
                       pk = np.clip(np.sum((rgb[aa] - bg_rgb) * vec, axis=-1) / vn2, 0.0, 1.0)
-                      closer_p = d_pat[aa] < d_bg[aa]
-                      pk = np.where(closer_p, np.minimum(pk, np.clip((26.0 - L[aa]) / 20.0, 0.0, 1.0)), pk)
+                      pk = np.where(d_pat[aa] < d_bg[aa], np.minimum(pk, np.clip((26.0 - L[aa]) / 20.0, 0.0, 1.0)), pk)
                       alpha[aa] = np.minimum(alpha[aa], pk * 255.0)
-                      rgb[aa] = ink_c
-                      dsp_m |= aa
+                      rgb[aa] = ink_c; dsp_m |= aa
 
-              # Despill ALL remaining pinkish/purple bounce tint inside hair mass -> neutral charcoal/grey
               tint = head_active & (alpha > 10.0) & (proj_bg > 1.2)
               if tint.any():
                   luma = 0.2126 * rgb[tint, 0] + 0.7152 * rgb[tint, 1] + 0.0722 * rgb[tint, 2]
                   lc = np.where(luma > 90.0, luma * 0.42, luma)
-                  rgb[tint, 0] = lc
-                  rgb[tint, 1] = lc
-                  rgb[tint, 2] = np.minimum(255.0, lc + 1.5)
+                  rgb[tint, 0] = lc; rgb[tint, 1] = lc; rgb[tint, 2] = np.minimum(255.0, lc + 1.5)
                   dsp_m |= tint
 
-              # Drop faint alpha dust & tiny disconnected hair-fringe islands
               alpha[alpha < 20.0] = 0.0
               opq = alpha > 20.0
               ll, ln = ndimage.label(opq)
@@ -273,8 +253,7 @@ jobs:
                   main_sz = float(np.max(szs))
                   keep = [i + 1 for i, sz in enumerate(szs) if sz >= max(16, main_sz * 0.002)]
                   dust = opq & (~np.isin(ll, keep))
-                  alpha[dust] = 0.0
-                  rem_m |= dust
+                  alpha[dust] = 0.0; rem_m |= dust
 
               out = np.zeros_like(hd_rgba)
               out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
@@ -292,12 +271,10 @@ jobs:
               person = valid & (~np.isin(bl, list((set(bl[0,:])|set(bl[H-1,:])|set(bl[:,0])|set(bl[:,W-1]))-{0}))) if bn > 0 else filled
               bg_reg = valid & (~person)
 
-              # Sample BOTH background base & wavy pattern colors right away (used by hair defringe)
               bg_sh = split_shades(bg_reg, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
               bg_hex, pat_sh = "#e2c6ff", []
               if bg_sh:
-                  be = max(bg_sh, key=lambda x: int(x[0].sum()))
-                  bg_hex = be[1]
+                  be = max(bg_sh, key=lambda x: int(x[0].sum())); bg_hex = be[1]
                   pat_sh = [x for x in bg_sh if x is not be]
               bg_rgb = hex_to_rgb(bg_hex)
               pat_rgb = hex_to_rgb(pat_sh[0][1]) if pat_sh else bg_rgb
@@ -305,47 +282,71 @@ jobs:
               ys, xs = np.where(person); y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
               ph, pw = max(1, y1-y0), max(1, x1-x0); yy, xx = np.mgrid[0:H, 0:W]
 
-              # 2. Sample central face skin (protects face, ears, lips & V-neck skin in lossless PNG)
+              # 2. Detect central face skin (protects face, ears, lips & V-neck skin in lossless PNG)
               fs = person & (yy>y0+ph*.30)&(yy<y0+ph*.56)&(xx>x0+pw*.36)&(xx<x0+pw*.64)&(L>42)&(A>2.5)&(B>4)
               if fs.sum() > 200:
                   sm = np.median(lab[fs], axis=0)
                   is_skin = (np.hypot(A-sm[1], B-sm[2]) < 24.0) & (L>38) & (A>1.5) & (B>3)
               else: is_skin = (A>2.5) & (B>4) & (L>38)
 
-              # 3. Shirt cloth domain (excludes skin; includes inner collar notch & button fills)
+              # 3. Shirt cloth domain — EDGE-PADDED binary_closing fixes bottom strip & corner slivers!
               is_dark = (L<8.5) | ((L<14.5)&(C<10.5))
               sh_cloth = rm_small(person & (yy>y0+ph*.62) & (~is_skin) & (~is_dark), max(120, W//6))
-              sh_close = ndimage.binary_closing(sh_cloth, structure=disk(max(10, W//72))) & person & (~is_skin)
+              r_cl = max(10, W // 72)
+              pad_b, pad_lr = r_cl + 4, r_cl + 4
+              padded_sh = np.pad(sh_cloth, ((0, pad_b), (pad_lr, pad_lr)), mode="edge")
+              sh_close = ndimage.binary_closing(padded_sh, structure=disk(r_cl))[:H, pad_lr:pad_lr + W] & person & (~is_skin)
+
               sh_h = ndimage.binary_fill_holes(sh_close) & (~sh_close) & person & (~is_skin)
               hl, hn = ndimage.label(sh_h)
-              sh_dom = sh_close | (np.isin(hl, [i+1 for i,s in enumerate(ndimage.sum(sh_h,hl,range(1,hn+1))) if s<=int(H*W*.015)]) if hn>0 else False)
+              sh_dom = sh_close | (np.isin(hl, [i+1 for i,s in enumerate(ndimage.sum(sh_h,hl,range(1,hn+1))) if s<=int(H*W*.02)]) if hn>0 else False)
+
+              # Sweep any remaining non-skin pixels strictly below the collar opening down to bottom edge & sleeve corners
+              mid_neck = is_skin & (xx > x0 + pw * 0.40) & (xx < x0 + pw * 0.60) & (yy > y0 + ph * 0.55)
+              y_collar_bot = int(np.where(mid_neck)[0].max()) + 2 if mid_neck.any() else int(y0 + ph * 0.78)
+              y_collar_bot = max(int(y0 + ph * 0.64), min(int(y0 + ph * 0.88), y_collar_bot))
+              has_sh = sh_dom.any(axis=0)
+              top_sh_y = np.where(has_sh, sh_dom.argmax(axis=0), H)
+              sh_dom |= (yy >= top_sh_y[None, :]) & (yy >= y_collar_bot) & person & (~is_skin)
+              sh_dom |= ndimage.binary_dilation(sh_dom, structure=disk(max(6, W // 120))) & person & (~is_skin) & (yy >= y_collar_bot + int(H * 0.04))
+
+              # Extend person & shirt flush down to y = H-1 where shirt approaches bottom edge (handles slight AI crop)
+              bot_band = sh_dom[max(0, H - max(10, H // 96)) : H, :]
+              if bot_band.any():
+                  bot_cols = bot_band.any(axis=0)
+                  ext_rows = np.arange(H) >= H - max(10, H // 96)
+                  ext_mask = ext_rows[:, None] & bot_cols[None, :] & (~is_skin) & (~bg_reg | (yy >= H - 4))
+                  sh_dom |= ext_mask
+                  person |= ext_mask
+                  bg_reg = valid & (~person)
+
               sl, sn = ndimage.label(sh_dom)
               if sn > 1:
                   ssz = ndimage.sum(sh_dom, sl, range(1, sn+1))
                   sh_dom = np.isin(sl, [i+1 for i, s in enumerate(ssz) if s >= float(np.max(ssz))*0.04])
 
-              # 4. Head/Hair/Face/Ears/Eyes/Lips/Neck PNG + deep multi-stage pink/purple defringe & despill
+              # 4. Head/Hair/Face/Ears/Eyes/Lips/Neck PNG (zero shirt bleed at bottom or corners)
               hmask = person & (~sh_dom)
-              up_h = hmask & (yy < y0 + ph*0.68)
+              up_h = hmask & (yy < y0 + ph * 0.68)
               hm_h = ndimage.binary_fill_holes(up_h) & (~up_h) & person & (~sh_dom)
               if hm_h.any():
                   hhl, hhn = ndimage.label(hm_h)
                   hmask |= np.isin(hhl, [i+1 for i,s in enumerate(ndimage.sum(hm_h,hhl,range(1,hhn+1))) if s<=int(H*W*.004)])
-              near_sh = ndimage.binary_dilation(sh_dom, iterations=max(4, W//220))
-              h_solid = hmask & (~(near_sh & is_dark & (~is_skin) & (yy > y0+ph*0.65)))
-              hd_raw = np.zeros((H, W, 4), np.uint8)
-              hd_raw[..., :3] = rgb
-              hd_raw[..., 3] = np.where(h_solid, 255, 0).astype(np.uint8)
+              near_sh = ndimage.binary_dilation(sh_dom, iterations=max(4, W // 220))
+              h_solid = hmask & (~(near_sh & is_dark & (~is_skin) & (yy > y0 + ph * 0.64)))
+              h_solid &= ~((~is_skin) & (yy >= y_collar_bot))
+              hd_raw = np.zeros((H, W, 4), np.uint8); hd_raw[..., :3] = rgb; hd_raw[..., 3] = np.where(h_solid, 255, 0).astype(np.uint8)
 
               hd_rgba, rem_m, dsp_m = defringe_despill_hair(hd_raw, bg_reg, is_skin, bg_rgb, pat_rgb, y0, ph, W, H)
               DBG_DIR.mkdir(parents=True, exist_ok=True)
               Image.fromarray(np.where(rem_m, 255, 0).astype(np.uint8), "L").save(DBG_DIR/"hair_fringe_removed.png")
               Image.fromarray(np.where(dsp_m, 255, 0).astype(np.uint8), "L").save(DBG_DIR/"hair_despilled.png")
+              Image.fromarray(np.where(sh_dom, 255, 0).astype(np.uint8), "L").save(DBG_DIR/"shirt_domain.png")
 
               # 5. Pure-black anti-aliased shirt-ink.png (collar, notch, placket, creases & buttons)
               sh_L = float(np.median(L[sh_cloth])) if sh_cloth.any() else 75.0
               ia = np.clip((max(28.0, min(52.0, sh_L-14.0)) - L) / max(18.0, min(42.0, sh_L-24.0)), 0, 1) if sh_L >= 42 else np.clip((14-L)/9,0,1)*np.clip((14-C)/10,0,1)
-              sia = np.where(ndimage.binary_dilation(sh_dom, iterations=max(5,W//200)) & person & (~is_skin), ia*255.0, 0.0)
+              sia = np.where(ndimage.binary_dilation(sh_dom, iterations=max(5, W//200)) & person & (~is_skin), ia*255.0, 0.0)
               sia[sia < 20] = 0
               sh_ink = np.zeros((H, W, 4), np.uint8); sh_ink[...,:3] = (6,6,8); sh_ink[...,3] = np.clip(sia,0,255).astype(np.uint8)
 
@@ -356,12 +357,11 @@ jobs:
               char_fg[...,:3] = np.clip(np.where(oa>1e-4, (sh_ink[...,:3]*sf + hd_rgba[...,:3]*hf*(1-sf))/np.maximum(oa,1e-4), 0), 0, 255).astype(np.uint8)
               char_fg[...,3] = np.clip(oa[...,0]*255.0, 0, 255).astype(np.uint8)
 
-              # 7. Dynamic SVG plan: ONLY bg, bg-pattern (including newly opened hair-notch pixels) & shirt folds
+              # 7. Dynamic SVG plan: ONLY bg, bg-pattern & shirt folds (flush to bottom & corners)
               bg_open = bg_reg | rem_m
               bg_sh2 = split_shades(bg_open, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
               if bg_sh2:
-                  be2 = max(bg_sh2, key=lambda x: int(x[0].sum()))
-                  bg_hex = be2[1]
+                  be2 = max(bg_sh2, key=lambda x: int(x[0].sum())); bg_hex = be2[1]
                   pat_sh = [x for x in bg_sh2 if x is not be2]
               sh_rgb = cv2.cvtColor(cv2.bilateralFilter(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), 7, 20, 20), cv2.COLOR_BGR2RGB)
               sh_sh = split_shades(sh_cloth, sh_rgb, rgb2lab(sh_rgb.astype(np.float32)/255.0), 3, 0.02, 4.2, max(60, W//12))
@@ -451,111 +451,218 @@ jobs:
               with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
                   return [r for r in ex.map(run, jobs) if r]
 
-          def css_fill(li):
-              c, f, si = li["color"], li["family"], li["shade_idx"]
-              if f == "bg": return f"var(--av-bg, {c})"
-              if f == "pattern": return f"var(--av-pattern-{si+1}, color-mix(in srgb, var(--av-pattern, {c}) {max(45,100-si*24)}%, var(--av-bg, #000)))"
-              return f"var(--av-shirt, {c})" if si==0 else f"var(--av-shirt-s{si+1}, color-mix(in srgb, var(--av-shirt, {c}) {max(42,100-si*22)}%, #0b0e16))"
+          def light_fill_expr(li):
+              f, si = li["family"], li["shade_idx"]
+              if f == "bg": return "var(--av-bg, var(--pri-c, #f5c5f7))"
+              if f == "pattern":
+                  pct = min(68, 30 + si * 16)
+                  v = "--av-pattern" if si == 0 else f"--av-pattern-{si+1}"
+                  return f"var({v}, color-mix(in srgb, var(--pri, #78527c) {pct}%, var(--pri-c, #f5c5f7)))"
+              pct = min(72, 28 + si * 16)
+              v = "--av-shirt" if si == 0 else f"--av-shirt-s{si+1}"
+              return f"var({v}, color-mix(in srgb, var(--pri, #78527c) {pct}%, var(--bg, #fff7fa)))"
 
-          def write_svg_xml(ll, target_svg, target_xml):
-              sr = ET.Element("svg", {"xmlns":SNS,"viewBox":f"0 0 {VIEW} {VIEW}","width":"100%","height":"100%"})
-              if target_xml is not None: ET.SubElement(sr, "style").text = "\n" + "\n".join(f"  .av-{li['name']}{{fill:{css_fill(li)}}}" for li in ll) + "\n"
+          def dark_fill_expr(li):
+              f, si = li["family"], li["shade_idx"]
+              if f == "bg": return "var(--av-bg, color-mix(in srgb, var(--pri-c, #644667) 82%, var(--bg, #110d11)))"
+              if f == "pattern":
+                  pct = min(68, 34 + si * 16)
+                  v = "--av-pattern" if si == 0 else f"--av-pattern-{si+1}"
+                  return f"var({v}, color-mix(in srgb, var(--pri, #e0bbe1) {pct}%, var(--pri-c, #644667)))"
+              v = "--av-shirt" if si == 0 else f"--av-shirt-s{si+1}"
+              if si == 0:
+                  return f"var({v}, color-mix(in srgb, var(--pri, #e0bbe1) 24%, var(--sec-c, #463647)))"
+              if si == 1:
+                  return f"var({v}, color-mix(in srgb, var(--pri, #e0bbe1) 10%, var(--sec-c, #463647)))"
+              return f"var({v}, color-mix(in srgb, var(--sec-c, #463647) 78%, var(--bg, #110d11)))"
+
+          def theme_hex_map(theme_tuple, dark=False):
+              _, _, lbg, lp, lpc, lsc, _, dbg, dp, dpc, dsc, _ = theme_tuple
+              if not dark:
+                  return {"bg": lpc, "p": [mix(lp, lpc, 0.30), mix(lp, lpc, 0.46)], "s": [mix(lp, lbg, 0.28), mix(lp, lbg, 0.44), mix(lp, lbg, 0.58)]}
+              return {"bg": mix(dpc, dbg, 0.82), "p": [mix(dp, dpc, 0.34), mix(dp, dpc, 0.50)], "s": [mix(dp, dsc, 0.24), mix(dp, dsc, 0.10), mix(dsc, dbg, 0.78)]}
+
+          def concrete_color(li, tmap):
+              if li["family"] == "bg": return tmap["bg"]
+              if li["family"] == "pattern": return tmap["p"][min(li["shade_idx"], len(tmap["p"]) - 1)]
+              return tmap["s"][min(li["shade_idx"], len(tmap["s"]) - 1)]
+
+          def build_dual_svg_style(ll):
+              lines = [f"  .av-{li['name']} {{ fill: {light_fill_expr(li)}; }}" for li in ll]
+              lines.append("  @media (prefers-color-scheme: dark) {")
+              for li in ll:
+                  lines.append(f"    :root:not([data-theme=\"light\"]) .av-{li['name']} {{ fill: {dark_fill_expr(li)}; }}")
+              lines.append("  }")
+              for li in ll:
+                  lines.append(f"  html[data-theme=\"dark\"] .av-{li['name']}, [data-theme=\"dark\"] .av-{li['name']} {{ fill: {dark_fill_expr(li)}; }}")
+              return "\n" + "\n".join(lines) + "\n"
+
+          def write_svg(ll, target_svg, dual_theme=True, static_tmap=None):
+              sr = ET.Element("svg", {"xmlns":SNS,"viewBox":f"0 0 {VIEW} {VIEW}","width":"100%","height":"100%","preserveAspectRatio":"xMidYMid slice"})
+              if dual_theme:
+                  ET.SubElement(sr, "style").text = build_dual_svg_style(ll)
+              for li in ll:
+                  nm, pcs = li["name"], li["pieces"]
+                  g_attr = {"id":f"layer-{nm}","class":f"av-{nm}"} if dual_theme else {"id":f"layer-{nm}","fill":concrete_color(li, static_tmap) if static_tmap else li["color"]}
+                  sg = ET.SubElement(sr, "g", g_attr)
+                  if nm == "bg":
+                      ET.SubElement(sg, "rect", {"id":"bg-canvas","x":"0","y":"0","width":str(VIEW),"height":str(VIEW)})
+                  else:
+                      for p in pcs: ET.SubElement(sg, "path", {"id":p["id"],"d":p["d"]})
+              sv = to_xml(sr)
+              ET.fromstring(sv.encode("utf-8"))
+              target_svg.write_text(sv, encoding="utf-8")
+              return sv
+
+          def write_android_xml(ll, target_xml, use_color_res=False, tmap=None):
               xr = vec_root()
               for li in ll:
                   nm, pcs = li["name"], li["pieces"]
-                  sg = ET.SubElement(sr, "g", {"id":f"layer-{nm}","class":f"av-{nm}"} if target_xml else {"id":f"layer-{nm}","fill":li["color"]})
+                  col = f"@color/av_{nm.replace('-','_')}" if use_color_res else (concrete_color(li, tmap) if tmap else li["color"])
                   xg = ET.SubElement(xr, "group", {f"{{{ANS}}}name":f"layer_{nm.replace('-','_')}"})
                   if nm == "bg":
-                      ET.SubElement(sg, "rect", {"id":"bg-canvas","width":str(VIEW),"height":str(VIEW)})
-                      ET.SubElement(xg, "path", {f"{{{ANS}}}name":"bg_canvas",f"{{{ANS}}}fillColor":li["color"],f"{{{ANS}}}pathData":f"M0 0H{VIEW}V{VIEW}H0Z"})
+                      ET.SubElement(xg, "path", {f"{{{ANS}}}name":"bg_canvas",f"{{{ANS}}}fillColor":col,f"{{{ANS}}}pathData":f"M0 0H{VIEW}V{VIEW}H0Z"})
                   else:
                       for p in pcs:
-                          ET.SubElement(sg, "path", {"id":p["id"],"d":p["d"]})
-                          ET.SubElement(xg, "path", {f"{{{ANS}}}name":p["id"].replace("-","_"),f"{{{ANS}}}fillColor":li["color"],f"{{{ANS}}}pathData":p["d"]})
-              sv, xm = to_xml(sr), '<?xml version="1.0" encoding="utf-8"?>\n' + to_xml(xr)
-              ET.fromstring(sv.encode()); ET.fromstring(xm.encode())
-              target_svg.write_text(sv, encoding="utf-8")
-              if target_xml: target_xml.write_text(xm, encoding="utf-8")
-              return sv
+                          ET.SubElement(xg, "path", {f"{{{ANS}}}name":p["id"].replace("-","_"),f"{{{ANS}}}fillColor":col,f"{{{ANS}}}pathData":p["d"]})
+              xm = '<?xml version="1.0" encoding="utf-8"?>\n' + to_xml(xr)
+              ET.fromstring(xm.encode("utf-8"))
+              target_xml.write_text(xm, encoding="utf-8")
+
+          def write_android_colors(ll, target_xml, tmap):
+              r = ET.Element("resources")
+              for li in ll:
+                  el = ET.SubElement(r, "color", {"name": f"av_{li['name'].replace('-','_')}"})
+                  el.text = concrete_color(li, tmap)
+              xm = '<?xml version="1.0" encoding="utf-8"?>\n' + to_xml(r)
+              target_xml.parent.mkdir(parents=True, exist_ok=True)
+              target_xml.write_text(xm, encoding="utf-8")
+
+          def write_site_theme_css(target_css):
+              css = """/* Drop-in Avatar Integration CSS — Auto-synced to all 13 Light & Dark Material You Themes */
+          .avatar-ring.is-square { border-radius: 0; }
+          .avatar-ring svg, .avatar-ring .av-hyb { width: 100%; height: 100%; display: block; }
+          .avatar-ring svg * { transition: fill 0.28s ease; }
+
+          html[data-theme="light"], :root {
+            --av-bg: var(--pri-c, #f5c5f7);
+            --av-pattern: color-mix(in srgb, var(--pri, #78527c) 30%, var(--pri-c, #f5c5f7));
+            --av-pattern-2: color-mix(in srgb, var(--pri, #78527c) 46%, var(--pri-c, #f5c5f7));
+            --av-shirt: color-mix(in srgb, var(--pri, #78527c) 28%, var(--bg, #fff7fa));
+            --av-shirt-s2: color-mix(in srgb, var(--pri, #78527c) 44%, var(--bg, #fff7fa));
+            --av-shirt-s3: color-mix(in srgb, var(--pri, #78527c) 58%, var(--bg, #fff7fa));
+          }
+
+          html[data-theme="dark"] {
+            --av-bg: color-mix(in srgb, var(--pri-c, #644667) 82%, var(--bg, #110d11));
+            --av-pattern: color-mix(in srgb, var(--pri, #e0bbe1) 34%, var(--pri-c, #644667));
+            --av-pattern-2: color-mix(in srgb, var(--pri, #e0bbe1) 50%, var(--pri-c, #644667));
+            --av-shirt: color-mix(in srgb, var(--pri, #e0bbe1) 24%, var(--sec-c, #463647));
+            --av-shirt-s2: color-mix(in srgb, var(--pri, #e0bbe1) 10%, var(--sec-c, #463647));
+            --av-shirt-s3: color-mix(in srgb, var(--sec-c, #463647) 78%, var(--bg, #110d11));
+          }
+          """
+              target_css.write_text(css, encoding="utf-8")
 
           def write_all(orig_rgb, ll, hd_rgba, sh_ink, char_fg):
               for arr, nm in ((hd_rgba,"head-only.png"), (sh_ink,"shirt-ink.png"), (char_fg,"character-fg.png")):
                   Image.fromarray(arr, "RGBA").resize((PNG_SIZE, PNG_SIZE), Image.Resampling.LANCZOS).save(OUT_DIR/nm, optimize=True)
-              bg_svg = write_svg_xml(ll, OUT_DIR/"avatar-bg-shirt.svg", OUT_DIR/"avatar-bg-shirt.xml")
+
+              purple_l, purple_d = theme_hex_map(THEMES[0], False), theme_hex_map(THEMES[0], True)
+              bg_svg = write_svg(ll, OUT_DIR/"avatar-bg-shirt.svg", dual_theme=True)
+              write_android_xml(ll, OUT_DIR/"avatar-bg-shirt.xml", use_color_res=False, tmap=purple_l)
+              write_android_xml(ll, OUT_DIR/"avatar-bg-shirt-dark.xml", use_color_res=False, tmap=purple_d)
+              write_android_xml(ll, OUT_DIR/"avatar-bg-shirt-themed.xml", use_color_res=True)
+              write_android_colors(ll, OUT_DIR/"values"/"colors.xml", purple_l)
+              write_android_colors(ll, OUT_DIR/"values-night"/"colors.xml", purple_d)
+              write_site_theme_css(OUT_DIR/"avatar-theme.css")
+
               fg_b64 = base64.b64encode((OUT_DIR/"character-fg.png").read_bytes()).decode("ascii")
               hyb = ET.fromstring(bg_svg.encode("utf-8"))
               ET.SubElement(ET.SubElement(hyb, "g", {"id":"layer-character-fg-png"}), "image", {
-                  "x":"0","y":"0","width":str(VIEW),"height":str(VIEW),"href":f"data:image/png;base64,{fg_b64}","preserveAspectRatio":"xMidYMid meet"})
+                  "x":"0","y":"0","width":str(VIEW),"height":str(VIEW),"href":f"data:image/png;base64,{fg_b64}","preserveAspectRatio":"xMidYMid slice"})
               (OUT_DIR/"avatar-hybrid.svg").write_text(to_xml(hyb), encoding="utf-8")
 
               LAY_DIR.mkdir(parents=True, exist_ok=True)
               for old in list(LAY_DIR.glob("*.svg")) + list(LAY_DIR.glob("*.xml")): old.unlink()
-              man = {"mode":"hybrid-png-svg-v2","viewBox":[VIEW,VIEW],"pngSize":PNG_SIZE,"pngLayers":["head-only.png","shirt-ink.png","character-fg.png"],"svgLayers":[]}
+              man = {"mode":"hybrid-square-dual-theme-v3","viewBox":[VIEW,VIEW],"pngSize":PNG_SIZE,
+                     "pngLayers":["head-only.png","shirt-ink.png","character-fg.png"],
+                     "themeFiles":["avatar-bg-shirt.svg","avatar-hybrid.svg","avatar-theme.css","avatar-bg-shirt.xml","avatar-bg-shirt-dark.xml","avatar-bg-shirt-themed.xml","values/colors.xml","values-night/colors.xml"],
+                     "svgLayers":[]}
               for i, li in enumerate(ll, 1):
                   fn = f"{i:02d}_{li['name'].replace('-','_')}"
-                  write_svg_xml([li], LAY_DIR/f"{fn}.svg", None)
-                  xr = vec_root(); xg = ET.SubElement(xr, "group", {f"{{{ANS}}}name":f"layer_{li['name'].replace('-','_')}"})
-                  if li["name"] == "bg": ET.SubElement(xg, "path", {f"{{{ANS}}}name":"bg_canvas",f"{{{ANS}}}fillColor":li["color"],f"{{{ANS}}}pathData":f"M0 0H{VIEW}V{VIEW}H0Z"})
-                  else:
-                      for p in li["pieces"]: ET.SubElement(xg, "path", {f"{{{ANS}}}name":p["id"].replace("-","_"),f"{{{ANS}}}fillColor":li["color"],f"{{{ANS}}}pathData":p["d"]})
-                  (LAY_DIR/f"{fn}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n'+to_xml(xr), encoding="utf-8")
-                  man["svgLayers"].append({"index":i,"name":li["name"],"family":li["family"],"defaultColor":li["color"],"cssFill":css_fill(li),"pieceCount":1 if li["name"]=="bg" else len(li["pieces"])})
+                  write_svg([li], LAY_DIR/f"{fn}.svg", dual_theme=False, static_tmap=purple_l)
+                  write_android_xml([li], LAY_DIR/f"{fn}.xml", use_color_res=False, tmap=purple_l)
+                  man["svgLayers"].append({"index":i,"name":li["name"],"family":li["family"],"lightDefault":concrete_color(li,purple_l),"darkDefault":concrete_color(li,purple_d),"pieceCount":1 if li["name"]=="bg" else len(li["pieces"])})
               (LAY_DIR/"manifest.json").write_text(json.dumps(man, indent=2), encoding="utf-8")
 
               try:
                   import cairosvg
-                  t, pd = 280, 16; cm = Image.new("L",(t,t),0); ImageDraw.Draw(cm).ellipse((4,4,t-4,t-4),fill=255)
+                  t, pd = 280, 16
                   fg_full = Image.fromarray(char_fg, "RGBA")
                   hd_t = Image.fromarray(hd_rgba,"RGBA").resize((t,t), Image.Resampling.LANCZOS)
-                  ct = lambda im: (o:=Image.new("RGBA",(t,t),(18,16,22,255)), o.paste(im,(0,0),cm))[0]
-                  def comp_full(bg, pat, sh, sz=t):
-                      st = "<style>" + "".join(f".av-{li['name']}{{fill:{bg if li['family']=='bg' else (mix(pat,bg,max(.45,1-li['shade_idx']*.24)) if li['family']=='pattern' else mix(sh,'#0b0e16',max(.42,1-li['shade_idx']*.22)))}}}" for li in ll) + "</style>"
+                  def comp_sq(tmap, sz=t):
+                      st = "<style>" + "".join(f".av-{li['name']}{{fill:{concrete_color(li, tmap)}}}" for li in ll) + "</style>"
                       pb = cairosvg.svg2png(bytestring=re.sub(r"<style>[\s\S]*?</style>", lambda _: st, bg_svg, count=1).encode(), output_width=sz, output_height=sz)
                       with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf: tf.write(pb); tmp = tf.name
                       try: base = Image.open(tmp).convert("RGBA")
                       finally: os.remove(tmp)
                       over = fg_full.resize((sz,sz), Image.Resampling.LANCZOS) if sz != fg_full.size[0] else fg_full
                       return Image.alpha_composite(base, over)
-                  amber_hi = comp_full("#694700", "#f1c37c", "#47300d", sz=1024)
-                  hair_zoom = amber_hi.crop((180, 30, 844, 480)).resize((t, t), Image.Resampling.LANCZOS)
-                  chk = Image.new("RGBA",(t,t),(210,210,216,255)); dc = ImageDraw.Draw(chk)
+                  chk = Image.new("RGBA",(t,t),(215,215,222,255)); dc = ImageDraw.Draw(chk)
                   for yy in range(0,t,20):
                       for xx in range(0,t,20):
                           if ((xx//20)+(yy//20))%2: dc.rectangle((xx,yy,xx+19,yy+19),fill=(165,165,175,255))
+                  t_by_id = {th[0]: th for th in THEMES}
                   tiles = [
-                      ("Amber D (Hair Zoom)", hair_zoom),
-                      ("Head PNG", ct(Image.alpha_composite(chk, hd_t))),
-                      ("Purple D", ct(comp_full("#644667","#e0bbe1","#2b3248"))),
-                      ("Blue D",   ct(comp_full("#354c7b","#aec6ff","#1e3050"))),
-                      ("Green L",  ct(comp_full("#abeab9","#2f6a43","#255237"))),
-                      ("Amber D",  ct(amber_hi.resize((t,t), Image.Resampling.LANCZOS))),
-                      ("Coral L",  ct(comp_full("#ffd0cb","#944741","#5a2b28"))),
-                      ("Mono D",   ct(comp_full("#3d3d3d","#b5b5b5","#1c1c1c"))),
+                      ("Original (Square)", Image.fromarray(orig_rgb).resize((t,t), Image.Resampling.LANCZOS).convert("RGBA")),
+                      ("Head PNG (Clean Bottom)", Image.alpha_composite(chk, hd_t)),
+                      ("Purple (Light)", comp_sq(theme_hex_map(t_by_id["purple"], False))),
+                      ("Purple (Dark)",  comp_sq(theme_hex_map(t_by_id["purple"], True))),
+                      ("Blue (Dark)",    comp_sq(theme_hex_map(t_by_id["blue"], True))),
+                      ("Green (Light)",  comp_sq(theme_hex_map(t_by_id["green"], False))),
+                      ("Amber (Dark)",   comp_sq(theme_hex_map(t_by_id["amber"], True))),
+                      ("Mono (Dark)",    comp_sq(theme_hex_map(t_by_id["monochrome"], True))),
                   ]
                   sh_im = Image.new("RGB",(4*t+5*pd, 2*(t+28)+3*pd),(18,16,22)); dr = ImageDraw.Draw(sh_im)
-                  for i,(lbl,ti) in enumerate(tiles): r,c=divmod(i,4); x,y=pd+c*(t+pd),pd+r*(t+28+pd); sh_im.paste(ti.convert("RGB"),(x,y)); dr.text((x+10,y+t+6),lbl,fill=(240,232,244))
+                  for i,(lbl,ti) in enumerate(tiles):
+                      r,c=divmod(i,4); x,y=pd+c*(t+pd),pd+r*(t+28+pd)
+                      sh_im.paste(ti.convert("RGB"),(x,y)); dr.text((x+8,y+t+6),lbl,fill=(240,232,244))
                   sh_im.save(OUT_DIR/"preview-compare.png")
               except Exception as e: print(f"[Preview] skip: {e}")
 
               hd_b64 = base64.b64encode((OUT_DIR/"head-only.png").read_bytes()).decode("ascii")
               si_b64 = base64.b64encode((OUT_DIR/"shirt-ink.png").read_bytes()).decode("ascii")
-              gc = lambda f, fb: next((x["color"] for x in ll if f(x)), fb)
-              bg_h, pt_h, sh_h = gc(lambda x:x["family"]=="bg","#e2c6ff"), gc(lambda x:x["family"]=="pattern","#c29cec"), gc(lambda x:x["family"]=="shirt","#a2bef2")
-              trs = ",".join(f'{{n:{n!r},l:{{b:{lpc!r},p:{mix(lp,lpc,.42)!r},s:{mix(lp,"#1a2030",.58)!r}}},d:{{b:{dpc!r},p:{mix(dp,dpc,.48)!r},s:{mix(dsc,"#101622",.72)!r}}}}}' for n,lp,lpc,dp,dpc,dsc in THEMES)
-              (OUT_DIR/"preview.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hybrid Avatar v2 Inspector</title>
-          <style>:root{{--av-bg:{bg_h};--av-pattern:{pt_h};--av-shirt:{sh_h}}}body{{margin:0;padding:18px;font-family:system-ui,sans-serif;background:#141118;color:#f2e8f6;display:flex;flex-direction:column;align-items:center;gap:12px}}.st{{position:relative;width:min(330px,84vw);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 16px 40px #0007;background:repeating-conic-gradient(#555 0% 25%,#333 0% 50%) 0/20px 20px}}.st>*{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}}.st svg *{{transition:fill .25s ease}}.r{{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:740px}}button{{border:0;border-radius:99px;padding:7px 13px;background:#2b2333;color:#f2e8f6;font-weight:600;cursor:pointer}}button.a{{background:#e0bbe1;color:#361c3a}}label.c{{display:flex;align-items:center;gap:5px;font-size:12.5px;background:#2b2333;padding:6px 10px;border-radius:10px;cursor:pointer}}</style></head>
-          <body><h3 style="margin:0">Hybrid Avatar v2 Inspector</h3><div class="st"><div id="l-svg">{bg_svg}</div><img id="l-hd" src="data:image/png;base64,{hd_b64}" alt="head"><img id="l-si" src="data:image/png;base64,{si_b64}" alt="ink"></div>
-          <div class="r"><button id="m" class="a">Dark</button></div><div class="r" id="th"></div><div class="r"><label>BG <input type="color" id="pb" value="{bg_h}"></label><label>Pat <input type="color" id="pp" value="{pt_h}"></label><label>Shirt <input type="color" id="ps" value="{sh_h}"></label></div>
+              trs = ",".join(
+                  f'{{n:{lbl!r},l:{{bg:{lbg!r},p:{lp!r},pc:{lpc!r},sc:{lsc!r}}},d:{{bg:{dbg!r},p:{dp!r},pc:{dpc!r},sc:{dsc!r}}}}}'
+                  for _,lbl,lbg,lp,lpc,lsc,_,dbg,dp,dpc,dsc,_ in THEMES
+              )
+              (OUT_DIR/"preview.html").write_text(f"""<!doctype html><html lang="en" data-theme="dark"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hybrid Square Avatar — All 13 Light &amp; Dark Themes</title>
+          <style>
+          :root{{--bg:#fff7fa;--pri:#78527c;--pri-c:#f5c5f7;--sec-c:#f4dbf2}}
+          html[data-theme="dark"]{{--bg:#110d11;--pri:#e0bbe1;--pri-c:#644667;--sec-c:#463647}}
+          body{{margin:0;padding:20px;font-family:system-ui,sans-serif;background:var(--bg);color:#f2e8f6;display:flex;flex-direction:column;align-items:center;gap:14px;transition:background .25s}}
+          html[data-theme="light"] body{{color:#261e29}}
+          .st{{position:relative;width:min(320px,84vw);aspect-ratio:1;border-radius:0;overflow:hidden;box-shadow:0 14px 36px rgba(0,0,0,.35);background:repeating-conic-gradient(#555 0% 25%,#333 0% 50%) 0/20px 20px}}
+          .st>*{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}}.st svg *{{transition:fill .25s ease}}
+          .r{{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:740px}}
+          button{{border:0;border-radius:99px;padding:7px 13px;background:var(--sec-c);color:inherit;font-weight:600;cursor:pointer}}
+          button.a{{background:var(--pri);color:var(--bg)}}
+          label.c{{display:flex;align-items:center;gap:5px;font-size:12.5px;background:var(--sec-c);padding:6px 10px;border-radius:10px;cursor:pointer}}
+          </style></head>
+          <body><h3 style="margin:0">Hybrid Square Avatar (13 Light &amp; Dark Themes)</h3>
+          <div class="st"><div id="l-svg">{bg_svg}</div><img id="l-hd" src="data:image/png;base64,{hd_b64}" alt="head"><img id="l-si" src="data:image/png;base64,{si_b64}" alt="ink"></div>
+          <div class="r"><button id="m" class="a">Dark Mode</button></div><div class="r" id="th"></div>
           <div class="r"><label class="c"><input type="checkbox" checked data-t="l-svg">SVG (BG/Pat/Shirt)</label><label class="c"><input type="checkbox" checked data-t="l-hd">head-only.png</label><label class="c"><input type="checkbox" checked data-t="l-si">shirt-ink.png</label></div>
-          <script>const T=[{trs}];let d=1,i=0,R=document.documentElement.style,tb=document.getElementById("th"),mb=document.getElementById("m");
-          function ap(){{let p=T[i][d?"d":"l"];R.setProperty("--av-bg",p.b);R.setProperty("--av-pattern",p.p);R.setProperty("--av-shirt",p.s);document.getElementById("pb").value=p.b;document.getElementById("pp").value=p.p;document.getElementById("ps").value=p.s;document.body.style.background=d?"#141118":"#faf5fc";document.body.style.color=d?"#f2e8f6":"#261e29";[...tb.children].forEach((b,k)=>b.classList.toggle("a",k===i));mb.textContent=d?"Dark":"Light"}}
-          T.forEach((t,k)=>{{let b=document.createElement("button");b.textContent=t.n;b.onclick=()=>{{i=k;ap()}};tb.appendChild(b)}});mb.onclick=()=>{{d^=1;ap()}};
-          [["pb","--av-bg"],["pp","--av-pattern"],["ps","--av-shirt"]].forEach(([id,v])=>document.getElementById(id).oninput=e=>R.setProperty(v,e.target.value));
-          document.querySelectorAll("input[data-t]").forEach(c=>c.onchange=()=>{{let e=document.getElementById(c.dataset.t);if(e)e.style.opacity=c.checked?1:0}});ap()</script></body></html>""", encoding="utf-8")
+          <script>const T=[{trs}];let d=1,i=0,H=document.documentElement,tb=document.getElementById("th"),mb=document.getElementById("m");
+          function ap(){{H.setAttribute("data-theme",d?"dark":"light");const p=T[i][d?"d":"l"];H.style.setProperty("--bg",p.bg);H.style.setProperty("--pri",p.p);H.style.setProperty("--pri-c",p.pc);H.style.setProperty("--sec-c",p.sc);[...tb.children].forEach((b,k)=>b.classList.toggle("a",k===i));mb.textContent=d?"Dark Mode":"Light Mode"}}
+          T.forEach((t,k)=>{{const b=document.createElement("button");b.textContent=t.n;b.onclick=()=>{{i=k;ap()}};tb.appendChild(b)}});mb.onclick=()=>{{d^=1;ap()}};
+          document.querySelectorAll("input[data-t]").forEach(c=>c.onchange=()=>{{const e=document.getElementById(c.dataset.t);if(e)e.style.opacity=c.checked?1:0}});ap();</script></body></html>""", encoding="utf-8")
+
               if sp := os.environ.get("GITHUB_STEP_SUMMARY", ""):
                   with open(sp, "a", encoding="utf-8") as sf:
-                      sf.write("## Hybrid Avatar v2 (Zero-Fringe Hair) Summary\n- PNGs: `head-only.png`, `shirt-ink.png`, `character-fg.png`\n- XML/SVG: `avatar-bg-shirt.svg`, `avatar-bg-shirt.xml`, `avatar-hybrid.svg`\n\n|#|Layer|Family|Paths|Hex|\n|---:|:---|:---|---:|:---|\n")
-                      sf.writelines(f"|{l['index']}|`{l['name']}`|{l['family']}|{l['pieceCount']}|`{l['defaultColor']}`|\n" for l in man["svgLayers"])
+                      sf.write("## Hybrid Square Avatar v3 Summary\n- Square transparent PNGs: `head-only.png`, `shirt-ink.png`, `character-fg.png`\n- Dual-mode Web SVG/CSS: `avatar-bg-shirt.svg`, `avatar-hybrid.svg`, `avatar-theme.css`\n- Android Day/Night XML: `avatar-bg-shirt.xml`, `avatar-bg-shirt-dark.xml`, `avatar-bg-shirt-themed.xml`, `values/colors.xml`, `values-night/colors.xml`\n\n|#|Layer|Family|Paths|Light Default|Dark Default|\n|---:|:---|:---|---:|:---|:---|\n")
+                      sf.writelines(f"|{l['index']}|`{l['name']}`|{l['family']}|{l['pieceCount']}|`{l['lightDefault']}`|`{l['darkDefault']}`|\n" for l in man["svgLayers"])
               return man
 
           def main():
@@ -572,7 +679,7 @@ jobs:
                       ll.append({"name":nm,"family":fam,"color":col,"shade_idx":si,"pieces":pcs})
                       print(f"[SVG] {nm:14s}: {1 if nm=='bg' else len(pcs):3d} path(s) | {col}")
               man = write_all(raw[...,:3], ll, hd, sh_ink, fg)
-              print(f"[Done] {time.time()-t0:.1f}s | {len(man['svgLayers'])} SVG layers + 3 RGBA PNGs")
+              print(f"[Done] {time.time()-t0:.1f}s | {len(man['svgLayers'])} SVG layers + dual-mode XML/CSS + 3 square RGBA PNGs")
 
           if __name__ == "__main__":
               main()
@@ -599,27 +706,27 @@ jobs:
       - name: Install Python packages
         run: pip install --no-cache-dir -r requirements.txt
 
-      - name: Build Zero-Fringe Hybrid Avatar
+      - name: Build Square Dual-Theme Hybrid Avatar v3
         env:
           WORK_SIZE: ${{ inputs.work_size || '2048' }}
           PNG_SIZE: ${{ inputs.png_size || '1024' }}
           CLEAN_CORNER_MARK: ${{ inputs.clean_corner_mark == 'true' && '1' || '0' }}
         run: python3 scripts/build_hybrid_avatar.py
 
-      - name: Upload hybrid bundle & hair defringe debug masks
+      - name: Upload hybrid v3 bundle & debug masks
         uses: actions/upload-artifact@v4
         with:
-          name: avatar-hybrid-clean-bundle
+          name: avatar-hybrid-v3-bundle
           path: |
             output/
             debug_masks/
           retention-days: 14
 
-      - name: Safely commit fixed script & clean outputs
+      - name: Safely commit v3 script & dual-theme outputs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          for p in scripts/build_hybrid_avatar.py output/head-only.png output/shirt-ink.png output/character-fg.png output/avatar-bg-shirt.svg output/avatar-bg-shirt.xml output/avatar-hybrid.svg output/layers output/preview-compare.png output/preview.html; do
+          for p in scripts/build_hybrid_avatar.py output/head-only.png output/shirt-ink.png output/character-fg.png output/avatar-bg-shirt.svg output/avatar-bg-shirt.xml output/avatar-bg-shirt-dark.xml output/avatar-bg-shirt-themed.xml output/avatar-hybrid.svg output/avatar-theme.css output/values output/values-night output/layers output/preview-compare.png output/preview.html; do
             if [ -e "$p" ]; then
               git add "$p"
             else
@@ -627,7 +734,7 @@ jobs:
             fi
           done
           if ! git diff --cached --quiet; then
-            git commit -m "fix: eliminate pink/lavender fringe & despill hair highlights in hybrid avatar"
+            git commit -m "fix: remove bottom shirt sliver, make previews square & export Light/Dark dual-theme XML/SVG"
             git push
           else
             echo "No changes to commit."
