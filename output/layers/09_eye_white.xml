@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="512dp" android:height="512dp" android:viewportWidth="1024" android:viewportHeight="1024">
+  <group android:name="layer_eye_white">
+    <path android:name="eye_white_001" android:fillColor="#faf3f1" android:pathData="M581 636.5C530 621.5 491.5 602 469.5 579.5L448.5 558L478 531C531 481.5 579 460 658.5 449L680.5 446L662 468.5C626.5 512 605.5 576 612 623C613.5 636 614 646.5 613 646C612.5 646 597.5 641.5 581 636.5Z"/>
+    <path android:name="eye_white_002" android:fillColor="#faf3f1" android:pathData="M746.5 607C743 555 723.5 512 687 476.5L660.5 451L685 454C698.5 456 731.5 457.5 759 457.5C806 457.5 808.5 458 812.5 469.5C815.5 476 829.5 488 846.5 497.5C880 516 908 541 908 552C908 556.5 905 563.5 901.5 567.5C886.5 586.5 806 630.5 767.5 641.5C749.5 646.5 749.5 646.5 746.5 607Z"/>
+  </group>
+</vector>

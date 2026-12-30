@@ -584,34 +584,81 @@ def run_svgo_if_available(svg_path: Path):
 def run_vtracer_reference(src_rgb_u8: np.ndarray, out_path: Path) -> bool:
     try:
         import vtracer
-    except ImportError:
+    except ImportError as exc:
+        print(f"[VTracer] Import failed: {exc}")
         return False
+
     try:
         with tempfile.TemporaryDirectory() as td:
             in_png = Path(td) / "in.png"
             raw_svg = Path(td) / "raw.svg"
-            Image.fromarray(cv2.resize(src_rgb_u8, (1024, 1024), interpolation=cv2.INTER_AREA), mode="RGB").save(in_png)
+            Image.fromarray(
+                cv2.resize(src_rgb_u8, (1024, 1024), interpolation=cv2.INTER_AREA),
+                mode="RGB",
+            ).save(in_png)
             fn = vtracer.convert_image_to_svg_py
-            sig = inspect.signature(fn)
             desired = {
-                "colormode": "color", "hierarchical": "stacked", "mode": "spline",
-                "filter_speckle": 4, "color_precision": 7, "layer_difference": 10,
-                "corner_threshold": 55, "length_threshold": 3.5,
-                "max_iterations": 12, "splice_threshold": 45, "path_precision": 2,
+                "colormode": "color",
+                "hierarchical": "stacked",
+                "mode": "spline",
+                "filter_speckle": 4,
+                "color_precision": 7,
+                "layer_difference": 10,
+                "corner_threshold": 55,
+                "length_threshold": 3.5,
+                "max_iterations": 12,
+                "splice_threshold": 45,
+                "path_precision": 2,
             }
-            kwargs = {k: v for k, v in desired.items() if k in sig.parameters}
-            fn(str(in_png), str(raw_svg), **kwargs)
+
+            called = False
+            try:
+                sig = inspect.signature(fn)
+                kwargs = {k: v for k, v in desired.items() if k in sig.parameters}
+                if kwargs:
+                    fn(str(in_png), str(raw_svg), **kwargs)
+                    called = True
+            except Exception as exc:
+                print(f"[VTracer] signature/kwargs failed ({type(exc).__name__}: {exc})")
+
+            if not called:
+                try:
+                    fn(str(in_png), str(raw_svg), **desired)
+                    called = True
+                except Exception as exc:
+                    print(f"[VTracer] direct kwargs failed ({type(exc).__name__}: {exc})")
+
+            if not called:
+                try:
+                    fn(str(in_png), str(raw_svg), colormode="color", mode="spline")
+                    called = True
+                except Exception as exc:
+                    print(f"[VTracer] minimal kwargs failed ({type(exc).__name__}: {exc})")
+
+            if not called:
+                fn(str(in_png), str(raw_svg))
+
+            if not raw_svg.exists() or raw_svg.stat().st_size == 0:
+                print("[VTracer] Output SVG was not created.")
+                return False
+
             try:
                 from scour import scour
                 opts = scour.sanitizeOptions()
-                opts.strip_comments = True; opts.digits = 2; opts.indent_type = "none"
-                out_path.write_text(scour.scourString(raw_svg.read_text(encoding="utf-8"), opts), encoding="utf-8")
+                opts.strip_comments = True
+                opts.digits = 2
+                opts.indent_type = "none"
+                out_path.write_text(
+                    scour.scourString(raw_svg.read_text(encoding="utf-8"), opts),
+                    encoding="utf-8",
+                )
             except Exception:
                 out_path.write_text(raw_svg.read_text(encoding="utf-8"), encoding="utf-8")
+
         print(f"[VTracer] Saved {out_path} ({out_path.stat().st_size:,} bytes)")
         return True
     except Exception as exc:
-        print(f"[VTracer] Skipped: {exc}")
+        print(f"[VTracer] Skipped ({type(exc).__name__}): {exc}")
         return False
 
 

@@ -1,0 +1,2188 @@
+{
+  "viewBox": [
+    1024,
+    1024
+  ],
+  "workSize": 2048,
+  "layers": [
+    {
+      "index": 1,
+      "name": "bg",
+      "cssVar": "--av-bg",
+      "themeable": true,
+      "defaultColor": "#debafe",
+      "svgFile": "layers/01_bg.svg",
+      "xmlFile": "layers/01_bg.xml",
+      "pieceCount": 1,
+      "pieces": []
+    },
+    {
+      "index": 2,
+      "name": "bg-pattern",
+      "cssVar": "--av-pattern",
+      "themeable": true,
+      "defaultColor": "#c489fa",
+      "svgFile": "layers/02_bg_pattern.svg",
+      "xmlFile": "layers/02_bg_pattern.xml",
+      "pieceCount": 58,
+      "pieces": [
+        {
+          "id": "bg-pattern-001",
+          "hex": "#c186f9",
+          "areaPx": 3289,
+          "bbox": [
+            0.0,
+            0.0,
+            86.5,
+            84.5
+          ]
+        },
+        {
+          "id": "bg-pattern-002",
+          "hex": "#c186f9",
+          "areaPx": 5361,
+          "bbox": [
+            0.0,
+            0.0,
+            163.5,
+            131.5
+          ]
+        },
+        {
+          "id": "bg-pattern-003",
+          "hex": "#c186f8",
+          "areaPx": 7295,
+          "bbox": [
+            0.0,
+            0.0,
+            215.5,
+            192.5
+          ]
+        },
+        {
+          "id": "bg-pattern-004",
+          "hex": "#c387f9",
+          "areaPx": 13230,
+          "bbox": [
+            0.0,
+            0.0,
+            272.5,
+            391.5
+          ]
+        },
+        {
+          "id": "bg-pattern-005",
+          "hex": "#c388f9",
+          "areaPx": 10325,
+          "bbox": [
+            186.0,
+            0.0,
+            132.5,
+            305.0
+          ]
+        },
+        {
+          "id": "bg-pattern-006",
+          "hex": "#c48dfa",
+          "areaPx": 9623,
+          "bbox": [
+            226.5,
+            0.0,
+            140.5,
+            254.0
+          ]
+        },
+        {
+          "id": "bg-pattern-007",
+          "hex": "#c387f9",
+          "areaPx": 3692,
+          "bbox": [
+            392.0,
+            0.0,
+            100.5,
+            55.5
+          ]
+        },
+        {
+          "id": "bg-pattern-008",
+          "hex": "#030107",
+          "areaPx": 235,
+          "bbox": [
+            454.5,
+            57.5,
+            20.0,
+            8.0
+          ]
+        },
+        {
+          "id": "bg-pattern-009",
+          "hex": "#0a040e",
+          "areaPx": 207,
+          "bbox": [
+            468.0,
+            62.0,
+            24.0,
+            7.5
+          ]
+        },
+        {
+          "id": "bg-pattern-010",
+          "hex": "#bf83f6",
+          "areaPx": 3045,
+          "bbox": [
+            510.0,
+            0.0,
+            76.5,
+            69.5
+          ]
+        },
+        {
+          "id": "bg-pattern-011",
+          "hex": "#c288f8",
+          "areaPx": 2662,
+          "bbox": [
+            592.0,
+            0.0,
+            67.5,
+            80.0
+          ]
+        },
+        {
+          "id": "bg-pattern-012",
+          "hex": "#c288f9",
+          "areaPx": 4121,
+          "bbox": [
+            632.0,
+            0.0,
+            133.0,
+            92.0
+          ]
+        },
+        {
+          "id": "bg-pattern-013",
+          "hex": "#c388f9",
+          "areaPx": 4469,
+          "bbox": [
+            664.5,
+            0.0,
+            138.0,
+            100.0
+          ]
+        },
+        {
+          "id": "bg-pattern-014",
+          "hex": "#c388f9",
+          "areaPx": 6310,
+          "bbox": [
+            734.0,
+            0.0,
+            139.0,
+            192.5
+          ]
+        },
+        {
+          "id": "bg-pattern-015",
+          "hex": "#c288f9",
+          "areaPx": 7163,
+          "bbox": [
+            756.0,
+            0.0,
+            154.0,
+            219.5
+          ]
+        },
+        {
+          "id": "bg-pattern-016",
+          "hex": "#c287f9",
+          "areaPx": 9854,
+          "bbox": [
+            908.0,
+            0.0,
+            116.0,
+            341.0
+          ]
+        },
+        {
+          "id": "bg-pattern-017",
+          "hex": "#c186f9",
+          "areaPx": 3117,
+          "bbox": [
+            970.5,
+            0.0,
+            53.5,
+            96.5
+          ]
+        },
+        {
+          "id": "bg-pattern-018",
+          "hex": "#1a101f",
+          "areaPx": 69,
+          "bbox": [
+            338.5,
+            120.0,
+            9.5,
+            7.5
+          ]
+        },
+        {
+          "id": "bg-pattern-019",
+          "hex": "#110b17",
+          "areaPx": 170,
+          "bbox": [
+            379.5,
+            98.5,
+            4.5,
+            21.5
+          ]
+        },
+        {
+          "id": "bg-pattern-020",
+          "hex": "#2f203e",
+          "areaPx": 101,
+          "bbox": [
+            400.5,
+            88.5,
+            9.5,
+            15.5
+          ]
+        },
+        {
+          "id": "bg-pattern-021",
+          "hex": "#0f0913",
+          "areaPx": 124,
+          "bbox": [
+            405.0,
+            72.0,
+            14.0,
+            9.0
+          ]
+        },
+        {
+          "id": "bg-pattern-022",
+          "hex": "#0a080d",
+          "areaPx": 77,
+          "bbox": [
+            580.0,
+            64.0,
+            15.5,
+            2.0
+          ]
+        },
+        {
+          "id": "bg-pattern-023",
+          "hex": "#41274e",
+          "areaPx": 140,
+          "bbox": [
+            678.0,
+            108.0,
+            17.0,
+            12.0
+          ]
+        },
+        {
+          "id": "bg-pattern-024",
+          "hex": "#190f20",
+          "areaPx": 85,
+          "bbox": [
+            684.0,
+            96.0,
+            3.5,
+            13.0
+          ]
+        },
+        {
+          "id": "bg-pattern-025",
+          "hex": "#c289f9",
+          "areaPx": 5151,
+          "bbox": [
+            706.0,
+            80.5,
+            84.0,
+            67.5
+          ]
+        },
+        {
+          "id": "bg-pattern-026",
+          "hex": "#c285f9",
+          "areaPx": 4923,
+          "bbox": [
+            944.5,
+            103.5,
+            79.5,
+            90.5
+          ]
+        },
+        {
+          "id": "bg-pattern-027",
+          "hex": "#c48cf8",
+          "areaPx": 2031,
+          "bbox": [
+            269.5,
+            158.5,
+            40.5,
+            51.5
+          ]
+        },
+        {
+          "id": "bg-pattern-028",
+          "hex": "#120d15",
+          "areaPx": 109,
+          "bbox": [
+            312.0,
+            150.0,
+            12.0,
+            8.0
+          ]
+        },
+        {
+          "id": "bg-pattern-029",
+          "hex": "#2b1b37",
+          "areaPx": 68,
+          "bbox": [
+            331.0,
+            142.5,
+            13.0,
+            2.0
+          ]
+        },
+        {
+          "id": "bg-pattern-030",
+          "hex": "#2f1f38",
+          "areaPx": 89,
+          "bbox": [
+            731.5,
+            160.0,
+            3.5,
+            15.5
+          ]
+        },
+        {
+          "id": "bg-pattern-031",
+          "hex": "#c488fa",
+          "areaPx": 27303,
+          "bbox": [
+            0.0,
+            195.0,
+            280.5,
+            499.5
+          ]
+        },
+        {
+          "id": "bg-pattern-032",
+          "hex": "#c488f9",
+          "areaPx": 3660,
+          "bbox": [
+            79.0,
+            240.5,
+            49.0,
+            57.5
+          ]
+        },
+        {
+          "id": "bg-pattern-033",
+          "hex": "#170f1e",
+          "areaPx": 82,
+          "bbox": [
+            759.5,
+            199.5,
+            4.5,
+            12.5
+          ]
+        },
+        {
+          "id": "bg-pattern-034",
+          "hex": "#c388fa",
+          "areaPx": 9953,
+          "bbox": [
+            769.5,
+            196.5,
+            254.5,
+            192.0
+          ]
+        },
+        {
+          "id": "bg-pattern-035",
+          "hex": "#030206",
+          "areaPx": 141,
+          "bbox": [
+            762.5,
+            308.0,
+            5.0,
+            13.5
+          ]
+        },
+        {
+          "id": "bg-pattern-036",
+          "hex": "#c48afa",
+          "areaPx": 8848,
+          "bbox": [
+            774.0,
+            262.5,
+            250.0,
+            166.5
+          ]
+        },
+        {
+          "id": "bg-pattern-037",
+          "hex": "#c48afa",
+          "areaPx": 4055,
+          "bbox": [
+            849.0,
+            299.0,
+            61.0,
+            56.5
+          ]
+        },
+        {
+          "id": "bg-pattern-038",
+          "hex": "#c489fa",
+          "areaPx": 19688,
+          "bbox": [
+            0.0,
+            323.5,
+            234.0,
+            325.5
+          ]
+        },
+        {
+          "id": "bg-pattern-039",
+          "hex": "#c48afa",
+          "areaPx": 9800,
+          "bbox": [
+            57.5,
+            377.5,
+            139.0,
+            139.5
+          ]
+        },
+        {
+          "id": "bg-pattern-040",
+          "hex": "#07060a",
+          "areaPx": 266,
+          "bbox": [
+            287.0,
+            336.5,
+            5.5,
+            32.5
+          ]
+        },
+        {
+          "id": "bg-pattern-041",
+          "hex": "#c489fa",
+          "areaPx": 8112,
+          "bbox": [
+            732.0,
+            375.0,
+            292.0,
+            126.5
+          ]
+        },
+        {
+          "id": "bg-pattern-042",
+          "hex": "#010102",
+          "areaPx": 644,
+          "bbox": [
+            286.0,
+            398.0,
+            25.0,
+            30.0
+          ]
+        },
+        {
+          "id": "bg-pattern-043",
+          "hex": "#c589fa",
+          "areaPx": 18168,
+          "bbox": [
+            747.5,
+            417.5,
+            276.5,
+            252.5
+          ]
+        },
+        {
+          "id": "bg-pattern-044",
+          "hex": "#c588fa",
+          "areaPx": 11774,
+          "bbox": [
+            0.0,
+            507.0,
+            306.0,
+            234.5
+          ]
+        },
+        {
+          "id": "bg-pattern-045",
+          "hex": "#c58afa",
+          "areaPx": 20602,
+          "bbox": [
+            738.0,
+            464.0,
+            286.0,
+            246.0
+          ]
+        },
+        {
+          "id": "bg-pattern-046",
+          "hex": "#c589fa",
+          "areaPx": 13083,
+          "bbox": [
+            0.0,
+            549.5,
+            362.0,
+            241.5
+          ]
+        },
+        {
+          "id": "bg-pattern-047",
+          "hex": "#c488f9",
+          "areaPx": 3064,
+          "bbox": [
+            978.5,
+            554.5,
+            45.5,
+            81.5
+          ]
+        },
+        {
+          "id": "bg-pattern-048",
+          "hex": "#c589fa",
+          "areaPx": 6091,
+          "bbox": [
+            271.0,
+            594.0,
+            113.0,
+            182.0
+          ]
+        },
+        {
+          "id": "bg-pattern-049",
+          "hex": "#c589fa",
+          "areaPx": 4245,
+          "bbox": [
+            311.5,
+            626.5,
+            74.5,
+            133.5
+          ]
+        },
+        {
+          "id": "bg-pattern-050",
+          "hex": "#c58af9",
+          "areaPx": 1399,
+          "bbox": [
+            352.0,
+            636.0,
+            36.0,
+            78.0
+          ]
+        },
+        {
+          "id": "bg-pattern-051",
+          "hex": "#c68afa",
+          "areaPx": 10427,
+          "bbox": [
+            656.0,
+            597.5,
+            368.0,
+            146.5
+          ]
+        },
+        {
+          "id": "bg-pattern-052",
+          "hex": "#c68afa",
+          "areaPx": 11220,
+          "bbox": [
+            646.0,
+            641.5,
+            378.0,
+            170.0
+          ]
+        },
+        {
+          "id": "bg-pattern-053",
+          "hex": "#c78bfb",
+          "areaPx": 2724,
+          "bbox": [
+            646.0,
+            675.5,
+            77.5,
+            84.5
+          ]
+        },
+        {
+          "id": "bg-pattern-054",
+          "hex": "#c588fa",
+          "areaPx": 4667,
+          "bbox": [
+            0.0,
+            796.0,
+            108.0,
+            76.0
+          ]
+        },
+        {
+          "id": "bg-pattern-055",
+          "hex": "#c487f9",
+          "areaPx": 4851,
+          "bbox": [
+            848.0,
+            789.5,
+            176.0,
+            69.0
+          ]
+        },
+        {
+          "id": "bg-pattern-056",
+          "hex": "#030203",
+          "areaPx": 972,
+          "bbox": [
+            942.0,
+            850.0,
+            43.5,
+            40.0
+          ]
+        },
+        {
+          "id": "bg-pattern-057",
+          "hex": "#c78bfb",
+          "areaPx": 846,
+          "bbox": [
+            990.0,
+            898.0,
+            34.0,
+            12.5
+          ]
+        },
+        {
+          "id": "bg-pattern-058",
+          "hex": "#020202",
+          "areaPx": 853,
+          "bbox": [
+            1012.0,
+            959.0,
+            12.0,
+            51.0
+          ]
+        }
+      ]
+    },
+    {
+      "index": 3,
+      "name": "shirt-base",
+      "cssVar": "--av-shirt",
+      "themeable": true,
+      "defaultColor": "#a6baee",
+      "svgFile": "layers/03_shirt_base.svg",
+      "xmlFile": "layers/03_shirt_base.xml",
+      "pieceCount": 5,
+      "pieces": [
+        {
+          "id": "shirt-base-001",
+          "hex": "#a6baee",
+          "areaPx": 410279,
+          "bbox": [
+            0.0,
+            697.5,
+            511.0,
+            326.5
+          ]
+        },
+        {
+          "id": "shirt-base-002",
+          "hex": "#a6baee",
+          "areaPx": 412526,
+          "bbox": [
+            507.0,
+            697.5,
+            517.0,
+            326.5
+          ]
+        },
+        {
+          "id": "shirt-base-003",
+          "hex": "#cdb1f8",
+          "areaPx": 889,
+          "bbox": [
+            643.5,
+            653.0,
+            20.5,
+            48.0
+          ]
+        },
+        {
+          "id": "shirt-base-004",
+          "hex": "#fed3af",
+          "areaPx": 12785,
+          "bbox": [
+            478.5,
+            828.0,
+            76.5,
+            75.0
+          ]
+        },
+        {
+          "id": "shirt-base-005",
+          "hex": "#ddb7fb",
+          "areaPx": 843,
+          "bbox": [
+            771.0,
+            775.5,
+            34.5,
+            18.0
+          ]
+        }
+      ]
+    },
+    {
+      "index": 4,
+      "name": "shirt-shadow",
+      "cssVar": "--av-shirt-shadow",
+      "themeable": true,
+      "defaultColor": "#7d92ce",
+      "svgFile": "layers/04_shirt_shadow.svg",
+      "xmlFile": "layers/04_shirt_shadow.xml",
+      "pieceCount": 16,
+      "pieces": [
+        {
+          "id": "shirt-shadow-001",
+          "hex": "#697db9",
+          "areaPx": 2131,
+          "bbox": [
+            365.0,
+            705.0,
+            20.5,
+            44.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-002",
+          "hex": "#687cb7",
+          "areaPx": 2056,
+          "bbox": [
+            647.5,
+            704.5,
+            21.0,
+            46.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-003",
+          "hex": "#6d82bf",
+          "areaPx": 7427,
+          "bbox": [
+            212.5,
+            784.5,
+            96.0,
+            151.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-004",
+          "hex": "#7387c6",
+          "areaPx": 2862,
+          "bbox": [
+            327.5,
+            785.5,
+            26.5,
+            92.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-005",
+          "hex": "#7689c8",
+          "areaPx": 3122,
+          "bbox": [
+            348.0,
+            818.5,
+            133.0,
+            98.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-006",
+          "hex": "#7185c3",
+          "areaPx": 6034,
+          "bbox": [
+            562.0,
+            775.0,
+            145.0,
+            141.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-007",
+          "hex": "#6e83c1",
+          "areaPx": 6872,
+          "bbox": [
+            733.5,
+            786.0,
+            83.5,
+            139.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-008",
+          "hex": "#7e92d0",
+          "areaPx": 16339,
+          "bbox": [
+            94.5,
+            870.0,
+            74.5,
+            153.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-009",
+          "hex": "#8395cb",
+          "areaPx": 288,
+          "bbox": [
+            436.5,
+            871.5,
+            50.0,
+            9.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-010",
+          "hex": "#7486c2",
+          "areaPx": 2414,
+          "bbox": [
+            486.0,
+            889.5,
+            23.5,
+            134.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-011",
+          "hex": "#7f93d1",
+          "areaPx": 14891,
+          "bbox": [
+            865.0,
+            887.5,
+            68.0,
+            136.0
+          ]
+        },
+        {
+          "id": "shirt-shadow-012",
+          "hex": "#8196d3",
+          "areaPx": 4607,
+          "bbox": [
+            50.0,
+            936.0,
+            34.0,
+            87.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-013",
+          "hex": "#8290b5",
+          "areaPx": 255,
+          "bbox": [
+            508.5,
+            940.0,
+            1.0,
+            83.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-014",
+          "hex": "#7c91ce",
+          "areaPx": 3669,
+          "bbox": [
+            940.0,
+            957.0,
+            33.5,
+            66.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-015",
+          "hex": "#8296d3",
+          "areaPx": 1415,
+          "bbox": [
+            89.0,
+            972.0,
+            20.0,
+            51.5
+          ]
+        },
+        {
+          "id": "shirt-shadow-016",
+          "hex": "#8397d2",
+          "areaPx": 1360,
+          "bbox": [
+            915.0,
+            965.5,
+            23.5,
+            58.0
+          ]
+        }
+      ]
+    },
+    {
+      "index": 5,
+      "name": "shirt-buttons",
+      "cssVar": "--av-shirt-btn",
+      "themeable": true,
+      "defaultColor": "#fed3af",
+      "svgFile": "layers/05_shirt_buttons.svg",
+      "xmlFile": "layers/05_shirt_buttons.xml",
+      "pieceCount": 1,
+      "pieces": [
+        {
+          "id": "shirt-buttons-001",
+          "hex": "#fed3af",
+          "areaPx": 11064,
+          "bbox": [
+            480.5,
+            829.5,
+            72.5,
+            71.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 6,
+      "name": "skin-base",
+      "cssVar": "--av-skin",
+      "themeable": false,
+      "defaultColor": "#fed3ae",
+      "svgFile": "layers/06_skin_base.svg",
+      "xmlFile": "layers/06_skin_base.xml",
+      "pieceCount": 4,
+      "pieces": [
+        {
+          "id": "skin-base-001",
+          "hex": "#fed2ad",
+          "areaPx": 477482,
+          "bbox": [
+            288.0,
+            261.0,
+            453.5,
+            418.5
+          ]
+        },
+        {
+          "id": "skin-base-002",
+          "hex": "#bda3a1",
+          "areaPx": 640,
+          "bbox": [
+            409.5,
+            403.5,
+            22.5,
+            16.5
+          ]
+        },
+        {
+          "id": "skin-base-003",
+          "hex": "#bba09e",
+          "areaPx": 551,
+          "bbox": [
+            637.0,
+            410.5,
+            19.0,
+            16.0
+          ]
+        },
+        {
+          "id": "skin-base-004",
+          "hex": "#fed3ae",
+          "areaPx": 155428,
+          "bbox": [
+            373.5,
+            603.5,
+            289.0,
+            227.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 7,
+      "name": "skin-shadow",
+      "cssVar": "--av-skin-shadow",
+      "themeable": false,
+      "defaultColor": "#e4b294",
+      "svgFile": "layers/07_skin_shadow.svg",
+      "xmlFile": "layers/07_skin_shadow.xml",
+      "pieceCount": 0,
+      "pieces": []
+    },
+    {
+      "index": 8,
+      "name": "lips",
+      "cssVar": "--av-lips",
+      "themeable": false,
+      "defaultColor": "#fcc0a0",
+      "svgFile": "layers/08_lips.svg",
+      "xmlFile": "layers/08_lips.xml",
+      "pieceCount": 6,
+      "pieces": [
+        {
+          "id": "lips-001",
+          "hex": "#fdc9a9",
+          "areaPx": 8704,
+          "bbox": [
+            476.0,
+            572.5,
+            106.5,
+            29.5
+          ]
+        },
+        {
+          "id": "lips-002",
+          "hex": "#fbbc9c",
+          "areaPx": 3672,
+          "bbox": [
+            478.0,
+            553.5,
+            109.0,
+            18.0
+          ]
+        },
+        {
+          "id": "lips-003",
+          "hex": "#fbba92",
+          "areaPx": 2698,
+          "bbox": [
+            495.5,
+            518.5,
+            79.0,
+            16.5
+          ]
+        },
+        {
+          "id": "lips-004",
+          "hex": "#f9b18a",
+          "areaPx": 1288,
+          "bbox": [
+            392.0,
+            605.5,
+            45.5,
+            39.5
+          ]
+        },
+        {
+          "id": "lips-005",
+          "hex": "#ca8a6f",
+          "areaPx": 980,
+          "bbox": [
+            506.0,
+            601.5,
+            49.5,
+            11.0
+          ]
+        },
+        {
+          "id": "lips-006",
+          "hex": "#f7b18a",
+          "areaPx": 452,
+          "bbox": [
+            618.0,
+            625.0,
+            21.0,
+            20.0
+          ]
+        }
+      ]
+    },
+    {
+      "index": 9,
+      "name": "eye-white",
+      "cssVar": "--av-eye",
+      "themeable": false,
+      "defaultColor": "#faf3f1",
+      "svgFile": "layers/09_eye_white.svg",
+      "xmlFile": "layers/09_eye_white.xml",
+      "pieceCount": 2,
+      "pieces": [
+        {
+          "id": "eye-white-001",
+          "hex": "#faf3f1",
+          "areaPx": 893,
+          "bbox": [
+            413.0,
+            410.5,
+            23.0,
+            20.0
+          ]
+        },
+        {
+          "id": "eye-white-002",
+          "hex": "#f9f3f0",
+          "areaPx": 967,
+          "bbox": [
+            627.0,
+            416.5,
+            24.5,
+            19.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 10,
+      "name": "eye-iris",
+      "cssVar": "--av-eye-iris",
+      "themeable": false,
+      "defaultColor": "#362019",
+      "svgFile": "layers/10_eye_iris.svg",
+      "xmlFile": "layers/10_eye_iris.xml",
+      "pieceCount": 5,
+      "pieces": [
+        {
+          "id": "eye-iris-001",
+          "hex": "#3d170c",
+          "areaPx": 138,
+          "bbox": [
+            299.0,
+            438.5,
+            4.5,
+            16.5
+          ]
+        },
+        {
+          "id": "eye-iris-002",
+          "hex": "#36211d",
+          "areaPx": 618,
+          "bbox": [
+            437.0,
+            419.0,
+            24.0,
+            11.0
+          ]
+        },
+        {
+          "id": "eye-iris-003",
+          "hex": "#291714",
+          "areaPx": 179,
+          "bbox": [
+            617.5,
+            422.5,
+            10.5,
+            10.0
+          ]
+        },
+        {
+          "id": "eye-iris-004",
+          "hex": "#461a0f",
+          "areaPx": 93,
+          "bbox": [
+            702.0,
+            471.0,
+            10.5,
+            4.5
+          ]
+        },
+        {
+          "id": "eye-iris-005",
+          "hex": "#34140b",
+          "areaPx": 114,
+          "bbox": [
+            727.0,
+            452.5,
+            4.0,
+            16.0
+          ]
+        }
+      ]
+    },
+    {
+      "index": 11,
+      "name": "eye-glint",
+      "cssVar": "--av-eye-glint",
+      "themeable": false,
+      "defaultColor": "#f9f1f0",
+      "svgFile": "layers/11_eye_glint.svg",
+      "xmlFile": "layers/11_eye_glint.xml",
+      "pieceCount": 4,
+      "pieces": [
+        {
+          "id": "eye-glint-001",
+          "hex": "#f8f0ee",
+          "areaPx": 122,
+          "bbox": [
+            438.5,
+            407.0,
+            6.5,
+            6.0
+          ]
+        },
+        {
+          "id": "eye-glint-002",
+          "hex": "#faf2f0",
+          "areaPx": 752,
+          "bbox": [
+            461.5,
+            413.5,
+            21.0,
+            17.5
+          ]
+        },
+        {
+          "id": "eye-glint-003",
+          "hex": "#f9f1f1",
+          "areaPx": 673,
+          "bbox": [
+            584.0,
+            418.0,
+            18.5,
+            16.0
+          ]
+        },
+        {
+          "id": "eye-glint-004",
+          "hex": "#f8f3f1",
+          "areaPx": 127,
+          "bbox": [
+            605.5,
+            411.0,
+            6.5,
+            6.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 12,
+      "name": "hair-base",
+      "cssVar": "--av-hair",
+      "themeable": false,
+      "defaultColor": "#010101",
+      "svgFile": "layers/12_hair_base.svg",
+      "xmlFile": "layers/12_hair_base.xml",
+      "pieceCount": 5,
+      "pieces": [
+        {
+          "id": "hair-base-001",
+          "hex": "#010101",
+          "areaPx": 337921,
+          "bbox": [
+            264.5,
+            52.0,
+            510.0,
+            393.0
+          ]
+        },
+        {
+          "id": "hair-base-002",
+          "hex": "#020201",
+          "areaPx": 4096,
+          "bbox": [
+            443.0,
+            367.5,
+            68.5,
+            29.5
+          ]
+        },
+        {
+          "id": "hair-base-003",
+          "hex": "#010301",
+          "areaPx": 3985,
+          "bbox": [
+            565.0,
+            372.5,
+            69.5,
+            26.0
+          ]
+        },
+        {
+          "id": "hair-base-004",
+          "hex": "#020201",
+          "areaPx": 4215,
+          "bbox": [
+            427.5,
+            396.5,
+            54.0,
+            35.5
+          ]
+        },
+        {
+          "id": "hair-base-005",
+          "hex": "#010302",
+          "areaPx": 4125,
+          "bbox": [
+            594.5,
+            401.5,
+            55.5,
+            35.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 13,
+      "name": "hair-highlight",
+      "cssVar": "--av-hair-hi",
+      "themeable": false,
+      "defaultColor": "#393937",
+      "svgFile": "layers/13_hair_highlight.svg",
+      "xmlFile": "layers/13_hair_highlight.xml",
+      "pieceCount": 34,
+      "pieces": [
+        {
+          "id": "hair-highlight-001",
+          "hex": "#313131",
+          "areaPx": 861,
+          "bbox": [
+            401.0,
+            118.0,
+            14.0,
+            50.0
+          ]
+        },
+        {
+          "id": "hair-highlight-002",
+          "hex": "#3c3c39",
+          "areaPx": 5418,
+          "bbox": [
+            420.0,
+            82.0,
+            66.0,
+            84.5
+          ]
+        },
+        {
+          "id": "hair-highlight-003",
+          "hex": "#3e3d3b",
+          "areaPx": 2613,
+          "bbox": [
+            478.5,
+            86.0,
+            78.0,
+            59.0
+          ]
+        },
+        {
+          "id": "hair-highlight-004",
+          "hex": "#3c3c3a",
+          "areaPx": 7699,
+          "bbox": [
+            492.5,
+            100.0,
+            131.5,
+            61.0
+          ]
+        },
+        {
+          "id": "hair-highlight-005",
+          "hex": "#3b3b38",
+          "areaPx": 3680,
+          "bbox": [
+            586.0,
+            117.0,
+            59.5,
+            60.5
+          ]
+        },
+        {
+          "id": "hair-highlight-006",
+          "hex": "#2a2a2a",
+          "areaPx": 916,
+          "bbox": [
+            281.0,
+            186.5,
+            39.5,
+            22.0
+          ]
+        },
+        {
+          "id": "hair-highlight-007",
+          "hex": "#343433",
+          "areaPx": 1510,
+          "bbox": [
+            307.0,
+            156.5,
+            50.0,
+            15.5
+          ]
+        },
+        {
+          "id": "hair-highlight-008",
+          "hex": "#30302f",
+          "areaPx": 220,
+          "bbox": [
+            325.0,
+            172.0,
+            24.0,
+            5.5
+          ]
+        },
+        {
+          "id": "hair-highlight-009",
+          "hex": "#3d3d3b",
+          "areaPx": 6070,
+          "bbox": [
+            336.0,
+            184.0,
+            98.5,
+            54.5
+          ]
+        },
+        {
+          "id": "hair-highlight-010",
+          "hex": "#393938",
+          "areaPx": 1382,
+          "bbox": [
+            345.0,
+            129.0,
+            44.0,
+            28.5
+          ]
+        },
+        {
+          "id": "hair-highlight-011",
+          "hex": "#30302f",
+          "areaPx": 283,
+          "bbox": [
+            371.0,
+            171.5,
+            28.5,
+            7.5
+          ]
+        },
+        {
+          "id": "hair-highlight-012",
+          "hex": "#3c3b39",
+          "areaPx": 4370,
+          "bbox": [
+            439.0,
+            174.5,
+            105.5,
+            61.5
+          ]
+        },
+        {
+          "id": "hair-highlight-013",
+          "hex": "#3e3e3c",
+          "areaPx": 3001,
+          "bbox": [
+            527.5,
+            172.5,
+            67.0,
+            50.0
+          ]
+        },
+        {
+          "id": "hair-highlight-014",
+          "hex": "#3a3a38",
+          "areaPx": 4181,
+          "bbox": [
+            615.5,
+            155.0,
+            64.5,
+            75.5
+          ]
+        },
+        {
+          "id": "hair-highlight-015",
+          "hex": "#343432",
+          "areaPx": 1982,
+          "bbox": [
+            681.5,
+            130.0,
+            29.0,
+            51.0
+          ]
+        },
+        {
+          "id": "hair-highlight-016",
+          "hex": "#353534",
+          "areaPx": 1323,
+          "bbox": [
+            694.5,
+            182.5,
+            32.5,
+            46.5
+          ]
+        },
+        {
+          "id": "hair-highlight-017",
+          "hex": "#2b2b2a",
+          "areaPx": 743,
+          "bbox": [
+            297.0,
+            232.0,
+            15.5,
+            35.0
+          ]
+        },
+        {
+          "id": "hair-highlight-018",
+          "hex": "#3c3b3a",
+          "areaPx": 3573,
+          "bbox": [
+            317.0,
+            217.5,
+            36.5,
+            75.0
+          ]
+        },
+        {
+          "id": "hair-highlight-019",
+          "hex": "#393938",
+          "areaPx": 1878,
+          "bbox": [
+            450.5,
+            241.0,
+            32.5,
+            38.5
+          ]
+        },
+        {
+          "id": "hair-highlight-020",
+          "hex": "#292928",
+          "areaPx": 113,
+          "bbox": [
+            512.5,
+            212.0,
+            16.0,
+            12.5
+          ]
+        },
+        {
+          "id": "hair-highlight-021",
+          "hex": "#2b2b2a",
+          "areaPx": 192,
+          "bbox": [
+            549.5,
+            211.5,
+            19.5,
+            13.5
+          ]
+        },
+        {
+          "id": "hair-highlight-022",
+          "hex": "#2e2e2d",
+          "areaPx": 1000,
+          "bbox": [
+            615.0,
+            206.5,
+            61.0,
+            42.0
+          ]
+        },
+        {
+          "id": "hair-highlight-023",
+          "hex": "#323130",
+          "areaPx": 271,
+          "bbox": [
+            634.0,
+            205.0,
+            20.5,
+            16.0
+          ]
+        },
+        {
+          "id": "hair-highlight-024",
+          "hex": "#373737",
+          "areaPx": 1480,
+          "bbox": [
+            658.0,
+            242.0,
+            52.5,
+            22.5
+          ]
+        },
+        {
+          "id": "hair-highlight-025",
+          "hex": "#272825",
+          "areaPx": 442,
+          "bbox": [
+            730.0,
+            224.0,
+            22.5,
+            12.0
+          ]
+        },
+        {
+          "id": "hair-highlight-026",
+          "hex": "#282726",
+          "areaPx": 410,
+          "bbox": [
+            750.0,
+            247.0,
+            12.5,
+            16.5
+          ]
+        },
+        {
+          "id": "hair-highlight-027",
+          "hex": "#333333",
+          "areaPx": 2146,
+          "bbox": [
+            324.5,
+            308.0,
+            28.5,
+            61.5
+          ]
+        },
+        {
+          "id": "hair-highlight-028",
+          "hex": "#2e2e2d",
+          "areaPx": 706,
+          "bbox": [
+            362.0,
+            265.5,
+            22.0,
+            40.5
+          ]
+        },
+        {
+          "id": "hair-highlight-029",
+          "hex": "#252525",
+          "areaPx": 424,
+          "bbox": [
+            428.5,
+            268.5,
+            15.5,
+            21.0
+          ]
+        },
+        {
+          "id": "hair-highlight-030",
+          "hex": "#272828",
+          "areaPx": 382,
+          "bbox": [
+            544.0,
+            267.5,
+            16.0,
+            17.0
+          ]
+        },
+        {
+          "id": "hair-highlight-031",
+          "hex": "#323130",
+          "areaPx": 438,
+          "bbox": [
+            655.5,
+            267.0,
+            14.5,
+            27.5
+          ]
+        },
+        {
+          "id": "hair-highlight-032",
+          "hex": "#3c3c3b",
+          "areaPx": 2902,
+          "bbox": [
+            701.0,
+            256.0,
+            50.0,
+            60.0
+          ]
+        },
+        {
+          "id": "hair-highlight-033",
+          "hex": "#36211d",
+          "areaPx": 616,
+          "bbox": [
+            437.0,
+            419.0,
+            24.0,
+            11.0
+          ]
+        },
+        {
+          "id": "hair-highlight-034",
+          "hex": "#291814",
+          "areaPx": 137,
+          "bbox": [
+            617.5,
+            425.0,
+            9.5,
+            7.5
+          ]
+        }
+      ]
+    },
+    {
+      "index": 14,
+      "name": "ink-outline",
+      "cssVar": "--av-ink",
+      "themeable": false,
+      "defaultColor": "#030302",
+      "svgFile": "layers/14_ink_outline.svg",
+      "xmlFile": "layers/14_ink_outline.xml",
+      "pieceCount": 43,
+      "pieces": [
+        {
+          "id": "ink-outline-001",
+          "hex": "#030302",
+          "areaPx": 100057,
+          "bbox": [
+            0.0,
+            52.0,
+            1019.0,
+            972.0
+          ]
+        },
+        {
+          "id": "ink-outline-002",
+          "hex": "#0a0b0a",
+          "areaPx": 291,
+          "bbox": [
+            400.5,
+            117.5,
+            15.0,
+            51.0
+          ]
+        },
+        {
+          "id": "ink-outline-003",
+          "hex": "#070705",
+          "areaPx": 2448,
+          "bbox": [
+            477.0,
+            85.5,
+            147.5,
+            76.0
+          ]
+        },
+        {
+          "id": "ink-outline-004",
+          "hex": "#080807",
+          "areaPx": 1040,
+          "bbox": [
+            585.5,
+            116.0,
+            62.5,
+            62.0
+          ]
+        },
+        {
+          "id": "ink-outline-005",
+          "hex": "#0e0e0c",
+          "areaPx": 105,
+          "bbox": [
+            324.5,
+            171.5,
+            25.0,
+            6.5
+          ]
+        },
+        {
+          "id": "ink-outline-006",
+          "hex": "#0b0a09",
+          "areaPx": 1491,
+          "bbox": [
+            335.5,
+            183.5,
+            99.5,
+            55.5
+          ]
+        },
+        {
+          "id": "ink-outline-007",
+          "hex": "#0b0b0b",
+          "areaPx": 127,
+          "bbox": [
+            370.5,
+            171.0,
+            29.5,
+            8.5
+          ]
+        },
+        {
+          "id": "ink-outline-008",
+          "hex": "#070705",
+          "areaPx": 1425,
+          "bbox": [
+            438.5,
+            174.0,
+            106.5,
+            62.5
+          ]
+        },
+        {
+          "id": "ink-outline-009",
+          "hex": "#0b0a09",
+          "areaPx": 652,
+          "bbox": [
+            527.0,
+            172.0,
+            68.0,
+            51.0
+          ]
+        },
+        {
+          "id": "ink-outline-010",
+          "hex": "#060605",
+          "areaPx": 1893,
+          "bbox": [
+            614.5,
+            153.5,
+            66.0,
+            95.5
+          ]
+        },
+        {
+          "id": "ink-outline-011",
+          "hex": "#0a0b0a",
+          "areaPx": 467,
+          "bbox": [
+            694.0,
+            182.0,
+            33.5,
+            47.5
+          ]
+        },
+        {
+          "id": "ink-outline-012",
+          "hex": "#0e0e0d",
+          "areaPx": 229,
+          "bbox": [
+            296.5,
+            231.5,
+            16.5,
+            36.0
+          ]
+        },
+        {
+          "id": "ink-outline-013",
+          "hex": "#0b0b0a",
+          "areaPx": 858,
+          "bbox": [
+            316.5,
+            217.0,
+            37.5,
+            77.0
+          ]
+        },
+        {
+          "id": "ink-outline-014",
+          "hex": "#0a0b09",
+          "areaPx": 67,
+          "bbox": [
+            512.0,
+            211.5,
+            17.0,
+            13.5
+          ]
+        },
+        {
+          "id": "ink-outline-015",
+          "hex": "#0b0c0b",
+          "areaPx": 104,
+          "bbox": [
+            548.0,
+            210.0,
+            22.5,
+            15.5
+          ]
+        },
+        {
+          "id": "ink-outline-016",
+          "hex": "#0c0b0b",
+          "areaPx": 552,
+          "bbox": [
+            657.5,
+            241.5,
+            53.5,
+            23.5
+          ]
+        },
+        {
+          "id": "ink-outline-017",
+          "hex": "#0c0c0b",
+          "areaPx": 772,
+          "bbox": [
+            700.5,
+            255.0,
+            51.0,
+            61.5
+          ]
+        },
+        {
+          "id": "ink-outline-018",
+          "hex": "#0f0f0e",
+          "areaPx": 144,
+          "bbox": [
+            729.5,
+            223.5,
+            23.5,
+            13.0
+          ]
+        },
+        {
+          "id": "ink-outline-019",
+          "hex": "#121210",
+          "areaPx": 93,
+          "bbox": [
+            749.0,
+            246.5,
+            14.0,
+            17.5
+          ]
+        },
+        {
+          "id": "ink-outline-020",
+          "hex": "#0e0d0d",
+          "areaPx": 576,
+          "bbox": [
+            324.0,
+            307.5,
+            29.5,
+            62.5
+          ]
+        },
+        {
+          "id": "ink-outline-021",
+          "hex": "#0e0e0c",
+          "areaPx": 227,
+          "bbox": [
+            361.5,
+            265.0,
+            23.0,
+            41.5
+          ]
+        },
+        {
+          "id": "ink-outline-022",
+          "hex": "#150300",
+          "areaPx": 79,
+          "bbox": [
+            398.0,
+            292.5,
+            22.5,
+            12.0
+          ]
+        },
+        {
+          "id": "ink-outline-023",
+          "hex": "#160300",
+          "areaPx": 61,
+          "bbox": [
+            411.0,
+            264.5,
+            10.0,
+            6.0
+          ]
+        },
+        {
+          "id": "ink-outline-024",
+          "hex": "#0d0000",
+          "areaPx": 106,
+          "bbox": [
+            492.0,
+            256.0,
+            22.0,
+            6.0
+          ]
+        },
+        {
+          "id": "ink-outline-025",
+          "hex": "#030402",
+          "areaPx": 2766,
+          "bbox": [
+            385.5,
+            361.0,
+            126.0,
+            36.0
+          ]
+        },
+        {
+          "id": "ink-outline-026",
+          "hex": "#040503",
+          "areaPx": 2421,
+          "bbox": [
+            565.0,
+            368.5,
+            115.0,
+            30.0
+          ]
+        },
+        {
+          "id": "ink-outline-027",
+          "hex": "#050201",
+          "areaPx": 2799,
+          "bbox": [
+            299.0,
+            419.5,
+            43.0,
+            73.0
+          ]
+        },
+        {
+          "id": "ink-outline-028",
+          "hex": "#050201",
+          "areaPx": 2427,
+          "bbox": [
+            392.5,
+            396.5,
+            102.5,
+            36.5
+          ]
+        },
+        {
+          "id": "ink-outline-029",
+          "hex": "#120300",
+          "areaPx": 654,
+          "bbox": [
+            403.5,
+            392.0,
+            89.5,
+            21.0
+          ]
+        },
+        {
+          "id": "ink-outline-030",
+          "hex": "#050302",
+          "areaPx": 2412,
+          "bbox": [
+            573.5,
+            401.5,
+            96.0,
+            35.5
+          ]
+        },
+        {
+          "id": "ink-outline-031",
+          "hex": "#0e0000",
+          "areaPx": 661,
+          "bbox": [
+            575.0,
+            397.5,
+            73.5,
+            19.5
+          ]
+        },
+        {
+          "id": "ink-outline-032",
+          "hex": "#060301",
+          "areaPx": 2388,
+          "bbox": [
+            690.5,
+            431.5,
+            41.0,
+            70.5
+          ]
+        },
+        {
+          "id": "ink-outline-033",
+          "hex": "#040201",
+          "areaPx": 659,
+          "bbox": [
+            496.5,
+            509.5,
+            27.0,
+            14.0
+          ]
+        },
+        {
+          "id": "ink-outline-034",
+          "hex": "#040100",
+          "areaPx": 552,
+          "bbox": [
+            545.0,
+            511.5,
+            26.0,
+            14.0
+          ]
+        },
+        {
+          "id": "ink-outline-035",
+          "hex": "#030201",
+          "areaPx": 2331,
+          "bbox": [
+            462.5,
+            563.5,
+            134.0,
+            12.5
+          ]
+        },
+        {
+          "id": "ink-outline-036",
+          "hex": "#050200",
+          "areaPx": 624,
+          "bbox": [
+            505.5,
+            600.5,
+            49.5,
+            6.5
+          ]
+        },
+        {
+          "id": "ink-outline-037",
+          "hex": "#020304",
+          "areaPx": 3443,
+          "bbox": [
+            552.0,
+            776.0,
+            152.5,
+            101.0
+          ]
+        },
+        {
+          "id": "ink-outline-038",
+          "hex": "#010306",
+          "areaPx": 1909,
+          "bbox": [
+            58.5,
+            883.0,
+            56.0,
+            141.0
+          ]
+        },
+        {
+          "id": "ink-outline-039",
+          "hex": "#010305",
+          "areaPx": 2003,
+          "bbox": [
+            909.0,
+            887.5,
+            56.5,
+            136.5
+          ]
+        },
+        {
+          "id": "ink-outline-040",
+          "hex": "#000207",
+          "areaPx": 1216,
+          "bbox": [
+            104.0,
+            929.0,
+            24.0,
+            95.0
+          ]
+        },
+        {
+          "id": "ink-outline-041",
+          "hex": "#030407",
+          "areaPx": 787,
+          "bbox": [
+            520.0,
+            919.0,
+            24.5,
+            24.5
+          ]
+        },
+        {
+          "id": "ink-outline-042",
+          "hex": "#010206",
+          "areaPx": 1384,
+          "bbox": [
+            895.0,
+            918.5,
+            27.5,
+            105.5
+          ]
+        },
+        {
+          "id": "ink-outline-043",
+          "hex": "#040509",
+          "areaPx": 788,
+          "bbox": [
+            520.0,
+            995.5,
+            24.0,
+            24.5
+          ]
+        }
+      ]
+    }
+  ]
+}

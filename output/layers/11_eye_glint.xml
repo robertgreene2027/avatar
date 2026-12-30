@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="512dp" android:height="512dp" android:viewportWidth="1024" android:viewportHeight="1024">
+  <group android:name="layer_eye_glint">
+    <path android:name="eye_glint_001" android:fillColor="#f9f1f0" android:pathData="M485.5 497C483 493.5 479 485 477 479C474.5 470 476.5 464 485 455C499 440.5 509 440 526.5 453.5C541 465 543.5 483.5 531.5 495C522.5 504.5 493 505.5 485.5 497Z"/>
+    <path android:name="eye_glint_002" android:fillColor="#f9f1f0" android:pathData="M574 587C566.5 542 549.5 506.5 518.5 473C495 448 495 448 512.5 451C522 453 556 456.5 587.5 459.5C647 465 655 466.5 679 475.5C693 481 707.5 502 707.5 517C707.5 530 662.5 574.5 623 600.5C603 613.5 585 624.5 583 624.5C581 624.5 577 607.5 574 587Z"/>
+    <path android:name="eye_glint_003" android:fillColor="#f9f1f0" android:pathData="M705.5 596C686.5 586 658.5 567 644 554C618 530.5 618 530.5 627 507C632 494 641 480.5 646.5 477C652.5 473 687 466.5 723 462C812 451 808 451 795 468.5C774 498 754 549 751.5 579C750 595.5 747 610.5 745 611.5C742.5 613 725 606 705.5 596Z"/>
+    <path android:name="eye_glint_004" android:fillColor="#f9f1f0" android:pathData="M652.5 500.5C646.5 494 641.5 484 641.5 478C641.5 464 658.5 447 671.5 447C684 447 706.5 468 706.5 479.5C706.5 490.5 684 512 672.5 512C667.5 512 658.5 507 652.5 500.5Z"/>
+  </group>
+</vector>
