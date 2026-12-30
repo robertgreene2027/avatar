@@ -1,6 +1,0 @@
-<?xml version="1.0" encoding="utf-8"?>
-<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="512dp" android:height="512dp" android:viewportWidth="1024" android:viewportHeight="1024">
-  <group android:name="layer_shirt_btn">
-    <path android:name="shirt_btn_001" android:fillColor="#ffd3ae" android:pathData="M482.1 831.4C489.4 839.4 492.1 848.6 492.8 867.2L493 875.7L497.4 878C502.4 880.6 503.1 881.4 509.4 893.1L513.4 900.6L519.1 889.1C524.8 877.8 524.8 877.8 527.5 876.4C529 875.6 532.4 874.6 534.9 874.1C539.5 873.2 539.5 873.2 539.5 869.7C539.5 867.7 539.8 863.8 540 861C541.3 848.2 545.2 838.2 551.6 831.2L554.1 828.5L516.8 828.5L479.4 828.5L482.1 831.4Z"/>
-  </group>
-</vector>
