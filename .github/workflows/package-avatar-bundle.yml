@@ -1,0 +1,213 @@
+name: Package Portfolio Avatar ZIP
+
+on:
+  push:
+    paths:
+      - ".github/workflows/package-avatar-bundle.yml"
+      - "output/avatar-bg-shirt.svg"
+      - "output/avatar-hybrid.svg"
+      - "output/avatar-theme.css"
+      - "output/head-only.png"
+      - "output/shirt-ink.png"
+      - "output/character-fg.png"
+  workflow_dispatch:
+    inputs:
+      include_android_xml:
+        description: "Include Android Vector Drawable .xml files in the ZIP"
+        type: boolean
+        required: false
+        default: false
+      wrap_in_folder:
+        description: "Put files inside an avatar-hybrid/ folder inside the ZIP"
+        type: boolean
+        required: false
+        default: false
+      zip_filename:
+        description: "Output ZIP file name (saved inside output/)"
+        type: string
+        required: false
+        default: "portfolio-avatar-bundle.zip"
+      commit_zip_to_repo:
+        description: "Commit the generated ZIP into output/ for direct download"
+        type: boolean
+        required: false
+        default: true
+
+permissions:
+  contents: write
+
+jobs:
+  package-zip:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Collect required portfolio files and create ZIP
+        id: pack
+        env:
+          INCLUDE_ANDROID_XML: ${{ inputs.include_android_xml == true && '1' || '0' }}
+          WRAP_IN_FOLDER: ${{ inputs.wrap_in_folder == true && '1' || '0' }}
+          ZIP_FILENAME: ${{ inputs.zip_filename || 'portfolio-avatar-bundle.zip' }}
+        run: |
+          python3 - << 'PYEOF'
+          import os
+          import re
+          import shutil
+          import sys
+          import zipfile
+          from pathlib import Path
+
+          out_dir = Path("output")
+          stage_dir = Path("dist_portfolio")
+          include_android = os.environ.get("INCLUDE_ANDROID_XML", "0") == "1"
+          wrap_folder = os.environ.get("WRAP_IN_FOLDER", "0") == "1"
+          raw_name = os.environ.get("ZIP_FILENAME", "portfolio-avatar-bundle.zip").strip()
+
+          # Sanitize zip filename (prevent path traversal, force .zip suffix)
+          zip_name = Path(raw_name).name
+          zip_name = re.sub(r"[^A-Za-z0-9._-]", "-", zip_name) or "portfolio-avatar-bundle.zip"
+          if not zip_name.lower().endswith(".zip"):
+              zip_name += ".zip"
+          zip_path = out_dir / zip_name
+
+          # Core required files for the portfolio website (hybrid PNG + Web SVG/XML)
+          required_files = [
+              ("output/avatar-bg-shirt.svg", "avatar-bg-shirt.svg"),
+              ("output/head-only.png",       "head-only.png"),
+              ("output/shirt-ink.png",       "shirt-ink.png"),
+              ("output/character-fg.png",    "character-fg.png"),
+          ]
+
+          # Recommended web files (included automatically if present in output/)
+          optional_web_files = [
+              ("output/avatar-hybrid.svg",   "avatar-hybrid.svg"),
+              ("output/avatar-theme.css",    "avatar-theme.css"),
+              ("output/layers/manifest.json","manifest.json"),
+          ]
+
+          # Optional Android Vector Drawable XML files (only when include_android_xml=true)
+          android_xml_files = [
+              ("output/avatar-bg-shirt.xml",        "android/avatar-bg-shirt.xml"),
+              ("output/avatar-bg-shirt-dark.xml",   "android/avatar-bg-shirt-dark.xml"),
+              ("output/avatar-bg-shirt-themed.xml", "android/avatar-bg-shirt-themed.xml"),
+              ("output/values/colors.xml",          "android/values/colors.xml"),
+              ("output/values-night/colors.xml",    "android/values-night/colors.xml"),
+          ]
+
+          missing_required = [src for src, _ in required_files if not Path(src).is_file()]
+          if missing_required:
+              print("ERROR: Missing required output files:", file=sys.stderr)
+              for m in missing_required:
+                  print(f"  - {m}", file=sys.stderr)
+              print("Run the Hybrid Avatar v3 workflow first so output/ is populated.", file=sys.stderr)
+              sys.exit(1)
+
+          if stage_dir.exists():
+              shutil.rmtree(stage_dir)
+          stage_dir.mkdir(parents=True, exist_ok=True)
+          out_dir.mkdir(parents=True, exist_ok=True)
+
+          selected = []
+          for src, dst in required_files:
+              selected.append((Path(src), dst, "Required"))
+          for src, dst in optional_web_files:
+              p = Path(src)
+              if p.is_file():
+                  selected.append((p, dst, "Web (optional)"))
+              else:
+                  print(f"Skipping absent optional file: {src}")
+          if include_android:
+              for src, dst in android_xml_files:
+                  p = Path(src)
+                  if p.is_file():
+                      selected.append((p, dst, "Android XML"))
+                  else:
+                      print(f"Skipping absent Android XML file: {src}")
+
+          # Stage files cleanly (no preview PNGs, no preview.html, no debug masks)
+          for src_path, rel_dst, _ in selected:
+              target = stage_dir / rel_dst
+              target.parent.mkdir(parents=True, exist_ok=True)
+              shutil.copy2(src_path, target)
+
+          # Create compressed ZIP archive
+          if zip_path.exists():
+              zip_path.unlink()
+
+          prefix = "avatar-hybrid/" if wrap_folder else ""
+          with zipfile.ZipFile(zip_path, "w", compression=zipfile.ZIP_DEFLATED, compresslevel=9) as zf:
+              for src_path, rel_dst, _ in selected:
+                  zf.write(src_path, arcname=f"{prefix}{rel_dst}")
+
+          # Strict integrity check
+          with zipfile.ZipFile(zip_path, "r") as zf:
+              bad_member = zf.testzip()
+              if bad_member is not None:
+                  raise RuntimeError(f"ZIP integrity check failed on: {bad_member}")
+              total_raw = sum(info.file_size for info in zf.infolist())
+
+          zip_size = zip_path.stat().st_size
+          fmt_kb = lambda b: f"{b / 1024:.1f} KB"
+
+          print(f"Created {zip_path} ({len(selected)} files, {fmt_kb(total_raw)} raw -> {fmt_kb(zip_size)} zipped)")
+          for _, rel_dst, kind in selected:
+              sz = (stage_dir / rel_dst).stat().st_size
+              print(f"  + {prefix}{rel_dst} ({fmt_kb(sz)}) [{kind}]")
+
+          # Export path for commit step
+          gh_out = os.environ.get("GITHUB_OUTPUT", "")
+          if gh_out:
+              with open(gh_out, "a", encoding="utf-8") as f:
+                  f.write(f"zip_path={zip_path.as_posix()}\n")
+                  f.write(f"zip_name={zip_name}\n")
+
+          # Write summary table in GitHub Actions UI
+          summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
+          if summary_path:
+              lines = [
+                  "## Portfolio Avatar ZIP Bundle Ready",
+                  f"- **Archive:** `{zip_path.as_posix()}`",
+                  f"- **Files:** `{len(selected)}` | **Raw Size:** `{fmt_kb(total_raw)}` | **ZIP Size:** `{fmt_kb(zip_size)}`",
+                  f"- **Folder Wrapper:** `{'avatar-hybrid/' if wrap_folder else 'None (flat root)'}`",
+                  "",
+                  "| File in ZIP | Type | Size |",
+                  "| :--- | :--- | ---: |",
+              ]
+              for _, rel_dst, kind in selected:
+                  sz = (stage_dir / rel_dst).stat().st_size
+                  lines.append(f"| `{prefix}{rel_dst}` | {kind} | {fmt_kb(sz)} |")
+              lines.append("")
+              lines.append("_Excluded: `preview-compare.png`, `preview.html`, `debug_masks/`, and unused layer dumps._")
+              with open(summary_path, "a", encoding="utf-8") as f:
+                  f.write("\n".join(lines) + "\n")
+          PYEOF
+
+      - name: Upload artifact (unzipped bundle — no double ZIP)
+        uses: actions/upload-artifact@v4
+        with:
+          name: portfolio-avatar-bundle
+          path: dist_portfolio/
+          retention-days: 30
+
+      - name: Commit ZIP archive to output/
+        if: ${{ github.event_name == 'push' || inputs.commit_zip_to_repo != false }}
+        env:
+          ZIP_PATH: ${{ steps.pack.outputs.zip_path }}
+          ZIP_NAME: ${{ steps.pack.outputs.zip_name }}
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add "$ZIP_PATH"
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: package ${ZIP_NAME} for portfolio upload"
+            git push
+          else
+            echo "ZIP archive is already up to date."
+          fi
