@@ -1,0 +1,76 @@
+name: Build Dynamic Vector Avatar
+
+on:
+  push:
+    paths:
+      - "input/**"
+      - "scripts/build_avatar.py"
+      - "requirements.txt"
+      - ".github/workflows/vectorize-avatar.yml"
+  workflow_dispatch:
+    inputs:
+      source_image:
+        description: "Optional custom source path (default: auto-detect in input/)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+jobs:
+  vectorize:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Cache rembg AI models (~/.u2net)
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: rembg-models-v1
+
+      - name: Install system libraries (potrace + cairo)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends potrace libcairo2 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0
+
+      - name: Install Python stack
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Run multi-library avatar pipeline
+        env:
+          AVATAR_SRC: ${{ inputs.source_image || '' }}
+          INPUT_DIR: input
+          OUTPUT_DIR: output
+          DEBUG_DIR: debug_masks
+          WORK_SIZE: "2048"
+        run: python3 scripts/build_avatar.py
+
+      - name: Upload preview & debug masks artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: avatar-vector-bundle
+          path: |
+            output/
+            debug_masks/
+          retention-days: 14
+
+      - name: Commit generated outputs to repository
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git add output/
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: generate dynamic layered SVG, Android XML & previews"
+            git push
+          else
+            echo "No output changes to commit."
+          fi
