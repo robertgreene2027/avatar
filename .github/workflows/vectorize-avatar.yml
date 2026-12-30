@@ -1,4 +1,4 @@
-name: Build Dynamic Vector Avatar
+name: Build Dynamic Vector Avatar v2
 
 on:
   push:
@@ -6,13 +6,22 @@ on:
       - "input/**"
       - "scripts/build_avatar.py"
       - "requirements.txt"
+      - "svgo.config.mjs"
       - ".github/workflows/vectorize-avatar.yml"
   workflow_dispatch:
     inputs:
-      source_image:
-        description: "Optional custom source path (default: auto-detect in input/)"
+      work_size:
+        description: "Processing resolution (2048 recommended, 3072 ultra)"
         required: false
-        default: ""
+        default: "2048"
+      clean_corner_mark:
+        description: "Attempt to inpaint tiny bottom-right sparkle mark (true/false)"
+        required: false
+        default: "false"
+      export_element_files:
+        description: "Export separate SVG file for every single tiny piece"
+        required: false
+        default: "true"
 
 permissions:
   contents: write
@@ -20,7 +29,7 @@ permissions:
 jobs:
   vectorize:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 20
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -31,46 +40,53 @@ jobs:
           python-version: "3.11"
           cache: "pip"
 
+      - name: Set up Node.js & SVGO
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
       - name: Cache rembg AI models (~/.u2net)
         uses: actions/cache@v4
         with:
           path: ~/.u2net
-          key: rembg-models-v1
+          key: rembg-v2-models
 
-      - name: Install system libraries (potrace + cairo)
+      - name: Install system libraries (potrace + cairo + svgo)
         run: |
           sudo apt-get update
-          sudo apt-get install -y --no-install-recommends potrace libcairo2 libpangocairo-1.0-0 libgdk-pixbuf-2.0-0
+          sudo apt-get install -y --no-install-recommends potrace libcairo2 libpangocairo-1.0-0
+          npm install -g svgo || echo "SVGO install skipped; using clean lxml XML."
 
       - name: Install Python stack
         run: pip install --no-cache-dir -r requirements.txt
 
-      - name: Run multi-library avatar pipeline
+      - name: Run Avatar Vectorizer v2
         env:
-          AVATAR_SRC: ${{ inputs.source_image || '' }}
           INPUT_DIR: input
           OUTPUT_DIR: output
           DEBUG_DIR: debug_masks
-          WORK_SIZE: "2048"
+          WORK_SIZE: ${{ inputs.work_size || '2048' }}
+          CLEAN_CORNER_MARK: ${{ inputs.clean_corner_mark == 'true' && '1' || '0' }}
+          EXPORT_ELEMENT_FILES: ${{ inputs.export_element_files == 'false' && '0' || '1' }}
         run: python3 scripts/build_avatar.py
 
-      - name: Upload preview & debug masks artifact
+      - name: Upload full bundle (master XML/SVG, per-layer, per-element & debug masks)
         uses: actions/upload-artifact@v4
         with:
-          name: avatar-vector-bundle
+          name: avatar-vector-v2-bundle
           path: |
             output/
             debug_masks/
           retention-days: 14
 
-      - name: Commit generated outputs to repository
+      - name: Commit core outputs to repository
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add output/
+          git add output/avatar-dynamic.svg output/avatar-android.xml output/avatar-vtracer-full.svg output/layers/ output/preview-compare.png output/preview.html output/report.json
           if ! git diff --cached --quiet; then
-            git commit -m "chore: generate dynamic layered SVG, Android XML & previews"
+            git commit -m "chore: build v2 multi-layer semantic SVG & Android XML avatar"
             git push
           else
-            echo "No output changes to commit."
+            echo "No changes to commit."
           fi
