@@ -1,20 +1,8 @@
 #!/usr/bin/env python3
-"""
-Avatar Vectorizer v2 — Multi-Library Precision Semantic XML/SVG Decomposition Pipeline.
-"""
-
-import inspect
-import json
-import os
-import re
-import subprocess
-import tempfile
-import time
+import inspect, json, os, re, subprocess, tempfile, time
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
-
-import cv2
-import numpy as np
+import cv2, numpy as np
 from PIL import Image, ImageDraw
 from scipy import ndimage
 from skimage.color import rgb2lab
@@ -22,7 +10,6 @@ from skimage.metrics import structural_similarity as ssim
 from skimage.morphology import disk, remove_small_objects
 from skimage.segmentation import slic
 from sklearn.cluster import KMeans
-
 try:
     from lxml import etree as ET
     HAS_LXML = True
@@ -32,1000 +19,463 @@ except ImportError:
 
 WORK_SIZE = int(os.environ.get("WORK_SIZE", "2048"))
 VIEW_SIZE = 1024
-INPUT_DIR = Path(os.environ.get("INPUT_DIR", "input"))
-OUTPUT_DIR = Path(os.environ.get("OUTPUT_DIR", "output"))
-LAYERS_DIR = OUTPUT_DIR / "layers"
-ELEMENTS_DIR = OUTPUT_DIR / "elements"
-DEBUG_DIR = Path(os.environ.get("DEBUG_DIR", "debug_masks"))
-EXPORT_ELEMENTS = os.environ.get("EXPORT_ELEMENT_FILES", "1") == "1"
-CLEAN_CORNER_MARK = os.environ.get("CLEAN_CORNER_MARK", "0") == "1"
-MAX_PIECES_PER_LAYER = int(os.environ.get("MAX_PIECES_PER_LAYER", "140"))
-SUPPORTED_EXTS = (".png", ".webp", ".jpg", ".jpeg")
-
-TOKEN_RE = re.compile(r"[MmLlHhVvCcSsZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
-TRANS_T_RE = re.compile(r"translate\(\s*([-+eE.\d]+)(?:[\s,]+([-+eE.\d]+))?\s*\)")
-TRANS_S_RE = re.compile(r"scale\(\s*([-+eE.\d]+)(?:[\s,]+([-+eE.\d]+))?\s*\)")
-
-# Portfolio's 13 Material You Monet themes
-PORTFOLIO_THEMES = [
-    ("Purple",        "#78527c", "#f5c5f7", "#f4dbf2", "#5c495c", "#ffd9df", "#e0bbe1", "#644667", "#463647", "#d3bdd2", "#693843"),
-    ("Calm Lavender", "#5b5a84", "#dad8ff", "#e2e1f4", "#474759", "#ffd7f2", "#c8c6f6", "#48476e", "#39394a", "#c9c8dc", "#5b3b54"),
-    ("Ocean Blue",    "#3f5c96", "#cedbff", "#dbe2fa", "#434b5f", "#fad8f9", "#aec6ff", "#354c7b", "#353c4e", "#c3cae1", "#583c5b"),
-    ("Pixel Sky",     "#0d6680", "#afe3fa", "#cde7f2", "#334e5a", "#e1e0ff", "#98d3ed", "#00526a", "#263f4a", "#b6d0dc", "#414267"),
-    ("Deep Teal",     "#126b65", "#9ce9e1", "#cbe8e4", "#35504d", "#cfe5ff", "#88d6ce", "#005651", "#28413e", "#b5d0cc", "#2b4863"),
-    ("Forest Green",  "#2f6a43", "#abeab9", "#d1e8d3", "#3c5040", "#c2e9f4", "#9ad4a8", "#205734", "#2e4132", "#bad0bc", "#184c57"),
-    ("Matcha Sage",   "#57642a", "#d6e69e", "#e0e6c7", "#484f33", "#bdece0", "#c3d28c", "#46531c", "#3a4026", "#c8cfb0", "#194e45"),
-    ("Honey Amber",   "#7e5705", "#ffd99c", "#f4e1c4", "#574931", "#d4eabb", "#f1c37c", "#694700", "#473b26", "#dccab0", "#384b26"),
-    ("Soft Coral",    "#944741", "#ffd0cb", "#ffdad5", "#634440", "#ffddb1", "#ffb9b2", "#7b3732", "#523632", "#e9c2bd", "#5c4114"),
-    ("Terracotta",    "#904d2c", "#ffd2bf", "#ffdbcc", "#634437", "#ede3ae", "#ffb595", "#763d21", "#51362a", "#ebc2b1", "#4d4616"),
-    ("Rose Pink",     "#8c455c", "#ffcfdb", "#ffd9e1", "#61434b", "#ffdcc5", "#ffb1c5", "#753a4d", "#50353c", "#e7c1ca", "#633c1e"),
-    ("Warm Mocha",    "#7a5644", "#f8d8c8", "#f1e0d8", "#584942", "#e9e4b9", "#f0c1aa", "#654534", "#483b35", "#dbcac2", "#494724"),
-    ("Monochrome",    "#1a1a1a", "#d8d8d8", "#e4e4e4", "#242424", "#cfcfcf", "#f2f2f2", "#3d3d3d", "#2c2c2c", "#e0e0e0", "#474747"),
+INPUT_DIR, OUTPUT_DIR = Path("input"), Path("output")
+LAYERS_DIR, ELEMENTS_DIR, DEBUG_DIR = OUTPUT_DIR / "layers", OUTPUT_DIR / "elements", Path("debug_masks")
+EXPORT_EL = os.environ.get("EXPORT_ELEMENT_FILES", "1") == "1"
+CLEAN_MARK = os.environ.get("CLEAN_CORNER_MARK", "0") == "1"
+MAX_PIECES = int(os.environ.get("MAX_PIECES_PER_LAYER", "180"))
+EXTS = (".png", ".webp", ".jpg", ".jpeg")
+TOK_RE = re.compile(r"[MmLlHhVvCcSsZz]|[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+TR_T = re.compile(r"translate\(\s*([-+eE.\d]+)(?:[\s,]+([-+eE.\d]+))?\s*\)")
+TR_S = re.compile(r"scale\(\s*([-+eE.\d]+)(?:[\s,]+([-+eE.\d]+))?\s*\)")
+NUM_RE = re.compile(r"[-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?")
+THEMES = [
+    ("Purple","#78527c","#f5c5f7","#e0bbe1","#644667","#463647"),
+    ("Lavender","#5b5a84","#dad8ff","#c8c6f6","#48476e","#39394a"),
+    ("Blue","#3f5c96","#cedbff","#aec6ff","#354c7b","#353c4e"),
+    ("Sky","#0d6680","#afe3fa","#98d3ed","#00526a","#263f4a"),
+    ("Teal","#126b65","#9ce9e1","#88d6ce","#005651","#28413e"),
+    ("Green","#2f6a43","#abeab9","#9ad4a8","#205734","#2e4132"),
+    ("Matcha","#57642a","#d6e69e","#c3d28c","#46531c","#3a4026"),
+    ("Amber","#7e5705","#ffd99c","#f1c37c","#694700","#473b26"),
+    ("Coral","#944741","#ffd0cb","#ffb9b2","#7b3732","#523632"),
+    ("Orange","#904d2c","#ffd2bf","#ffb595","#763d21","#51362a"),
+    ("Pink","#8c455c","#ffcfdb","#ffb1c5","#753a4d","#50353c"),
+    ("Mocha","#7a5644","#f8d8c8","#f0c1aa","#654534","#483b35"),
+    ("Mono","#1a1a1a","#d8d8d8","#f2f2f2","#3d3d3d","#2c2c2c"),
 ]
 
-LAYER_META = [
-    ("bg",             "--av-bg",           True),
-    ("bg-pattern",     "--av-pattern",      True),
-    ("shirt-base",     "--av-shirt",        True),
-    ("shirt-shadow",   "--av-shirt-shadow", True),
-    ("shirt-buttons",  "--av-shirt-btn",    True),
-    ("skin-base",      "--av-skin",         False),
-    ("skin-shadow",    "--av-skin-shadow",  False),
-    ("lips",           "--av-lips",         False),
-    ("eye-white",      "--av-eye",          False),
-    ("eye-iris",       "--av-eye-iris",     False),
-    ("eye-glint",      "--av-eye-glint",    False),
-    ("hair-base",      "--av-hair",         False),
-    ("hair-highlight", "--av-hair-hi",      False),
-    ("ink-outline",    "--av-ink",          False),
-]
-
-
-def find_source_image() -> Path:
-    explicit = os.environ.get("AVATAR_SRC", "").strip()
-    if explicit:
-        p = Path(explicit)
-        if p.exists():
-            return p
-        raise FileNotFoundError(f"AVATAR_SRC not found: {p}")
-    for preferred in ("avatar.png", "avatar.webp", "avatar.jpg", "avatar.jpeg"):
-        p = INPUT_DIR / preferred
-        if p.exists():
-            return p
-    for ext in SUPPORTED_EXTS:
-        matches = sorted(INPUT_DIR.glob(f"*{ext}"))
-        if matches:
-            return matches[0]
-    raise FileNotFoundError(f"No avatar image found in '{INPUT_DIR}/'.")
-
-
-def mix_hex(h1: str, h2: str, w1: float) -> str:
-    c1 = [int(h1.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
-    c2 = [int(h2.lstrip("#")[i : i + 2], 16) for i in (0, 2, 4)]
-    w2 = 1.0 - w1
-    r, g, b = (max(0, min(255, int(round(a * w1 + b * w2)))) for a, b in zip(c1, c2))
-    return f"#{r:02x}{g:02x}{b:02x}"
-
-
-def median_hex(rgb_u8: np.ndarray, mask: np.ndarray, fallback: str) -> str:
-    if not mask.any():
-        return fallback
-    med = np.median(rgb_u8[mask], axis=0).astype(int)
-    return f"#{med[0]:02x}{med[1]:02x}{med[2]:02x}"
-
-
-def clean_bool(mask: np.ndarray, min_obj: int = 16, close_r: int = 0, open_r: int = 0) -> np.ndarray:
-    m = mask.astype(bool)
-    if open_r > 0:
-        m = ndimage.binary_opening(m, iterations=open_r)
-    if close_r > 0:
-        m = ndimage.binary_closing(m, iterations=close_r)
+ltag = lambda t: t.rsplit("}", 1)[-1] if isinstance(t, str) else ""
+def mix(h1, h2, w):
+    a = [int(h1[i:i+2], 16) for i in (1, 3, 5)]
+    b = [int(h2[i:i+2], 16) for i in (1, 3, 5)]
+    return "#" + "".join(f"{max(0,min(255,round(x*w+y*(1-w)))):02x}" for x, y in zip(a, b))
+def med_hex(rgb, m, fb="#808080"):
+    if not m.any(): return fb
+    c = np.median(rgb[m], axis=0).astype(int)
+    return f"#{c[0]:02x}{c[1]:02x}{c[2]:02x}"
+def clean(m, min_obj=16, close_r=0):
+    m = ndimage.binary_closing(m.astype(bool), iterations=close_r) if close_r else m.astype(bool)
     if min_obj > 0 and m.any():
-        try:
-            m = remove_small_objects(m, min_size=min_obj)
-        except TypeError:
-            m = remove_small_objects(m, max_size=min_obj - 1)
+        try: m = remove_small_objects(m, min_size=min_obj)
+        except TypeError: m = remove_small_objects(m, max_size=min_obj - 1)
     return m
-
-
-def xml_to_str(root) -> str:
-    if HAS_LXML:
-        return ET.tostring(root, encoding="unicode", pretty_print=True)
-    if hasattr(ET, "indent"):
-        ET.indent(root, space="  ")
+def to_xml(root):
+    if HAS_LXML: return ET.tostring(root, encoding="unicode", pretty_print=True)
+    if hasattr(ET, "indent"): ET.indent(root, space="  ")
     return ET.tostring(root, encoding="unicode")
+def vec_root():
+    ns = "http://schemas.android.com/apk/res/android"
+    at = {f"{{{ns}}}width":"512dp",f"{{{ns}}}height":"512dp",f"{{{ns}}}viewportWidth":str(VIEW_SIZE),f"{{{ns}}}viewportHeight":str(VIEW_SIZE)}
+    if HAS_LXML: return ET.Element("vector", at, nsmap={"android": ns}), ns
+    ET.register_namespace("android", ns); return ET.Element("vector", at), ns
+def find_src():
+    for nm in ("avatar.png","avatar.webp","avatar.jpg","avatar.jpeg"):
+        if (INPUT_DIR / nm).exists(): return INPUT_DIR / nm
+    for e in EXTS:
+        ms = sorted(INPUT_DIR.glob(f"*{e}"))
+        if ms: return ms[0]
+    raise FileNotFoundError(f"No image in {INPUT_DIR}/")
 
+def split_shades(mask, rgb, lab, max_k=3, min_frac=0.015, min_de=4.0, min_obj=40):
+    """Perceptual CIELAB KMeans multi-shade splitter (sorted bright -> dark)."""
+    idx = np.flatnonzero(mask); tot = idx.size
+    if tot < max(80, min_obj): return []
+    H, W = mask.shape; pts = lab.reshape(-1, 3)[idx]
+    feat = np.column_stack([pts[:, 0] * 1.15, pts[:, 1], pts[:, 2]])
+    fit = feat[np.random.default_rng(42).choice(tot, 24000, replace=False)] if tot > 24000 else feat
+    bk, bl = 1, np.zeros(tot, dtype=np.int32)
+    for k in range(max_k, 1, -1):
+        km = KMeans(n_clusters=k, n_init=8, random_state=42).fit(fit)
+        cs = km.cluster_centers_.copy(); cs[:, 0] /= 1.15
+        if min(float(np.linalg.norm(cs[a]-cs[b])) for a in range(k) for b in range(a+1, k)) < min_de: continue
+        lb = km.predict(feat)
+        if float(np.bincount(lb, minlength=k).min()) / tot < min_frac: continue
+        bk, bl = k, lb; break
+    out = []
+    if bk == 1:
+        m = clean(mask, min_obj)
+        return [(m, med_hex(rgb, m), float(pts[:, 0].mean()))] if m.any() else []
+    for cid in range(bk):
+        sel = bl == cid; f = np.zeros(H*W, bool); f[idx[sel]] = True
+        m = clean(f.reshape(H, W), min_obj)
+        if m.any(): out.append((m, med_hex(rgb, m), float(pts[sel, 0].mean())))
+    return sorted(out, key=lambda x: x[2], reverse=True)
 
-def split_lstar_2(lab_vals: np.ndarray, min_minor_frac: float = 0.04, min_delta_l: float = 3.5):
-    n = lab_vals.shape[0]
-    if n < 120:
-        return None
-    L = lab_vals[:, 0:1]
-    fit_L = L[np.random.default_rng(42).choice(n, size=28000, replace=False)] if n > 28000 else L
-    km = KMeans(n_clusters=2, n_init=8, random_state=42).fit(fit_L)
-    c0, c1 = float(km.cluster_centers_[0, 0]), float(km.cluster_centers_[1, 0])
-    if abs(c1 - c0) < min_delta_l:
-        return None
-    is_bright = L[:, 0] >= (c0 + c1) * 0.5
-    minor_frac = min(float(is_bright.mean()), float((~is_bright).mean()))
-    if minor_frac < min_minor_frac:
-        return None
-    return is_bright
+def prep_flat(rgb):
+    if CLEAN_MARK:
+        H, W, _ = rgb.shape; x0, y0 = int(W*0.8), int(H*0.8)
+        rl = rgb2lab(rgb[y0:H, x0:W].astype(np.float32) / 255.0)
+        lbl, n = ndimage.label((rl[...,0] > float(np.median(rl[...,0])) + 10) & (rl[...,0] > 45))
+        wm = np.zeros((H, W), np.uint8)
+        for i in range(1, n+1):
+            c = lbl == i; a = int(c.sum())
+            if H*W*0.00018 <= a <= H*W*0.005:
+                ys, xs = np.where(c); bh, bw = max(1,int(ys.max()-ys.min()+1)), max(1,int(xs.max()-xs.min()+1))
+                if 0.68 <= bw/bh <= 1.45 and 0.25 <= a/(bw*bh) <= 0.62: wm[y0:H,x0:W][c] = 255
+        if wm.any(): rgb = cv2.inpaint(rgb, cv2.dilate(wm, np.ones((7,7),np.uint8)), 5, cv2.INPAINT_TELEA)
+    bgr = cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR)
+    sm = cv2.bilateralFilter(bgr, 5, 16, 16)
+    ink_k = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY) < 30
+    sm[ink_k] = bgr[ink_k]
+    return cv2.cvtColor(sm, cv2.COLOR_BGR2RGB)
 
-
-def prep_flat_upscale(rgb_u8: np.ndarray) -> np.ndarray:
-    """Edge-preserving flatten + crisp ink preservation + optional corner sparkle cleanup."""
-    if CLEAN_CORNER_MARK:
-        H, W, _ = rgb_u8.shape
-        x_lo, y_lo = int(W * 0.80), int(H * 0.80)
-        roi = rgb_u8[y_lo:H, x_lo:W]
-        roi_lab = rgb2lab(roi.astype(np.float32) / 255.0)
-        med_L = float(np.median(roi_lab[..., 0]))
-        bright = (roi_lab[..., 0] > med_L + 10.0) & (roi_lab[..., 0] > 45.0)
-        lbl, n = ndimage.label(bright)
-        wm_mask = np.zeros((H, W), dtype=np.uint8)
-        for i in range(1, n + 1):
-            comp = lbl == i
-            area = int(comp.sum())
-            if int(H * W * 0.00018) <= area <= int(H * W * 0.005):
-                ys, xs = np.where(comp)
-                bh = max(1, int(ys.max() - ys.min() + 1))
-                bw = max(1, int(xs.max() - xs.min() + 1))
-                aspect = bw / float(bh)
-                fill = area / float(bw * bh)
-                if 0.68 <= aspect <= 1.45 and 0.25 <= fill <= 0.62:
-                    wm_mask[y_lo:H, x_lo:W][comp] = 255
-        if wm_mask.any():
-            wm_mask = cv2.dilate(wm_mask, np.ones((7, 7), np.uint8), iterations=1)
-            rgb_u8 = cv2.inpaint(rgb_u8, wm_mask, 5, cv2.INPAINT_TELEA)
-            print(f"[Cleanup] Inpainted isolated corner watermark ({int((wm_mask > 0).sum())} px)")
-
-    bgr = cv2.cvtColor(rgb_u8, cv2.COLOR_RGB2BGR)
-    smooth = cv2.bilateralFilter(bgr, d=7, sigmaColor=24, sigmaSpace=24)
-    smooth = cv2.edgePreservingFilter(smooth, flags=1, sigma_s=36, sigma_r=0.14)
-    orig_gray = cv2.cvtColor(bgr, cv2.COLOR_BGR2GRAY)
-    ink_keep = orig_gray < 28
-    smooth[ink_keep] = bgr[ink_keep]
-    return cv2.cvtColor(smooth, cv2.COLOR_BGR2RGB)
-
-
-def smooth_boundary_with_slic(rgb_u8: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    """Use SLIC superpixels in a narrow rim around hair/body edges for crisp flat contours."""
-    try:
-        H, W = mask.shape
-        band = ndimage.binary_dilation(mask, iterations=10) & (~ndimage.binary_erosion(mask, iterations=10))
-        if not band.any():
-            return mask
-        s_rgb = cv2.resize(rgb_u8, (512, 512), interpolation=cv2.INTER_AREA)
-        s_mask = cv2.resize(mask.astype(np.uint8), (512, 512), interpolation=cv2.INTER_NEAREST) > 0
-        s_band = ndimage.binary_dilation(s_mask, iterations=3) & (~ndimage.binary_erosion(s_mask, iterations=3))
-        segs = slic(s_rgb, n_segments=1400, compactness=16.0, start_label=1, channel_axis=-1)
-        refined_s = s_mask.copy()
-        for sid in np.unique(segs[s_band]):
-            sp = segs == sid
-            frac = float(s_mask[sp].mean())
-            if frac >= 0.52:
-                refined_s[sp] = True
-            elif frac <= 0.30:
-                refined_s[sp] = False
-        refined = cv2.resize(refined_s.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0
-        out = mask.copy()
-        out[band] = refined[band]
-        return out
-    except Exception as exc:
-        print(f"[SLIC] Skipped boundary polish: {exc}")
-        return mask
-
-
-def segment_person_ensemble(rgb_u8: np.ndarray, valid: np.ndarray) -> np.ndarray:
-    """Dual-model rembg ensemble + exterior-only border flood fill (prevents hair holes)."""
+def seg_person(rgb, valid):
     from rembg import new_session, remove
-
-    infer_size = 1024
-    small = cv2.resize(rgb_u8, (infer_size, infer_size), interpolation=cv2.INTER_AREA)
-    pil_in = Image.fromarray(small, mode="RGB")
-
-    probs, weights = [], []
-    for model_name, w in (("isnet-anime", 0.55), ("birefnet-portrait", 0.45), ("u2net_human_seg", 0.35)):
-        if len(probs) >= 2:
-            break
+    pil = Image.fromarray(cv2.resize(rgb, (1024, 1024), interpolation=cv2.INTER_AREA))
+    ps, ws = [], []
+    for mn, w in (("isnet-anime", 0.58), ("u2net_human_seg", 0.42)):
         try:
-            print(f"[AI Matte] Running rembg model: {model_name}")
-            session = new_session(model_name)
-            a = np.asarray(remove(pil_in, session=session, only_mask=True), dtype=np.float32) / 255.0
-            probs.append(a)
-            weights.append(w)
-        except Exception as exc:
-            print(f"[AI Matte] Model '{model_name}' unavailable ({exc})")
-
-    if not probs:
-        session = new_session("u2net")
-        probs.append(np.asarray(remove(pil_in, session=session, only_mask=True), dtype=np.float32) / 255.0)
-        weights.append(1.0)
-
-    w_sum = sum(weights)
-    ens = sum(p * (w / w_sum) for p, w in zip(probs, weights))
-    ens_hi = cv2.resize(ens, (rgb_u8.shape[1], rgb_u8.shape[0]), interpolation=cv2.INTER_LINEAR)
-    raw = (ens_hi > 0.42) & valid
-
+            ps.append(np.asarray(remove(pil, session=new_session(mn), only_mask=True), np.float32)/255.0)
+            ws.append(w); print(f"[AI] {mn} ok")
+        except Exception as e: print(f"[AI] {mn} skip: {e}")
+    if not ps:
+        ps.append(np.asarray(remove(pil, session=new_session("u2net"), only_mask=True), np.float32)/255.0); ws.append(1.0)
+    ens = sum(p*(w/sum(ws)) for p, w in zip(ps, ws))
+    raw = (cv2.resize(ens, (rgb.shape[1], rgb.shape[0]), interpolation=cv2.INTER_LINEAR) > 0.42) & valid
     lbl, num = ndimage.label(raw)
     if num > 1:
-        sizes = ndimage.sum(raw, lbl, range(1, num + 1))
-        best_area = float(np.max(sizes))
-        raw = np.isin(lbl, [i + 1 for i, sz in enumerate(sizes) if sz >= best_area * 0.10])
-
-    # Rescue dark hair/ink pixels adjacent to the AI mask edge
-    lab = rgb2lab(rgb_u8.astype(np.float32) / 255.0)
-    L = lab[..., 0]
-    C = np.hypot(lab[..., 1], lab[..., 2])
-    near = ndimage.binary_dilation(raw, iterations=int(max(6, rgb_u8.shape[0] * 0.005))) & (~raw) & valid
-    raw = raw | (near & ((L < 12.0) | ((L < 22.0) & (C < 12.0))))
-
-    # Fill interior holes & keep ONLY border-touching background regions
-    filled = ndimage.binary_fill_holes(raw) & valid
-    H, W = filled.shape
-    blbl, bn = ndimage.label(valid & (~filled))
+        sz = ndimage.sum(raw, lbl, range(1, num+1))
+        raw = np.isin(lbl, [i+1 for i, v in enumerate(sz) if v >= float(np.max(sz))*0.1])
+    lab = rgb2lab(rgb.astype(np.float32)/255.0); L, C = lab[...,0], np.hypot(lab[...,1], lab[...,2])
+    near = ndimage.binary_dilation(raw, iterations=max(6, rgb.shape[0]//200)) & (~raw) & valid
+    filled = ndimage.binary_fill_holes(raw | (near & ((L<12)|((L<22)&(C<12))))) & valid
+    H, W = filled.shape; bl, bn = ndimage.label(valid & (~filled))
     if bn > 0:
-        border_ids = set(blbl[0, :]) | set(blbl[H - 1, :]) | set(blbl[:, 0]) | set(blbl[:, W - 1])
-        border_ids.discard(0)
-        filled = valid & (~np.isin(blbl, list(border_ids)))
+        bids = (set(bl[0,:])|set(bl[H-1,:])|set(bl[:,0])|set(bl[:,W-1])) - {0}
+        filled = valid & (~np.isin(bl, list(bids)))
+    try:
+        band = ndimage.binary_dilation(filled, iterations=6) & (~ndimage.binary_erosion(filled, iterations=6))
+        sr = cv2.resize(rgb, (512,512), interpolation=cv2.INTER_AREA)
+        sm = cv2.resize(filled.astype(np.uint8), (512,512), interpolation=cv2.INTER_NEAREST) > 0
+        sb = ndimage.binary_dilation(sm, iterations=2) & (~ndimage.binary_erosion(sm, iterations=2))
+        sg = slic(sr, n_segments=1600, compactness=18.0, start_label=1, channel_axis=-1)
+        rf = sm.copy()
+        for sid in np.unique(sg[sb]):
+            sp = sg == sid; f = float(sm[sp].mean())
+            if f >= 0.54: rf[sp] = True
+            elif f <= 0.28: rf[sp] = False
+        filled[band] = (cv2.resize(rf.astype(np.uint8), (W, H), interpolation=cv2.INTER_NEAREST) > 0)[band]
+    except Exception: pass
+    return filled & valid
 
-    return smooth_boundary_with_slic(rgb_u8, filled) & valid
-
-
-def parse_potrace_transform(tr_str: str):
-    tx = ty = 0.0
-    sx = sy = 1.0
-    mt = TRANS_T_RE.search(tr_str or "")
-    if mt:
-        tx = float(mt.group(1))
-        ty = float(mt.group(2)) if mt.group(2) is not None else 0.0
-    ms = TRANS_S_RE.search(tr_str or "")
-    if ms:
-        sx = float(ms.group(1))
-        sy = float(ms.group(2)) if ms.group(2) is not None else sx
-    return tx, ty, sx, sy
-
-
-def bake_potrace_path(d_str: str, tx: float, ty: float, sx: float, sy: float, precision: int = 1) -> str:
-    tokens = TOKEN_RE.findall(d_str)
-    out = []
-    i, n = 0, len(tokens)
-    cmd = None
+def bake_path(d_str, tx, ty, sx, sy):
+    toks = TOK_RE.findall(d_str); out, i, n, cmd = [], 0, len(toks), None
     cx = cy = sx0 = sy0 = 0.0
-
-    def fmt(v: float) -> str:
-        s = f"{v:.{precision}f}"
-        if s.endswith(".0"):
-            s = s[:-2]
-        return "0" if s == "-0" else s
-
-    def tr(x: float, y: float):
-        return tx + x * sx, ty + y * sy
-
-    def is_num(tok: str) -> bool:
-        return not (len(tok) == 1 and tok.isalpha())
-
+    fmt = lambda v: ("0" if (s := f"{v:.1f}") == "-0.0" else (s[:-2] if s.endswith(".0") else s))
+    tr = lambda x, y: (tx + x*sx, ty + y*sy)
     while i < n:
-        if not is_num(tokens[i]):
-            cmd = tokens[i]; i += 1
-            if cmd in ("Z", "z"):
-                out.append("Z"); cx, cy = sx0, sy0
-                continue
-        if cmd in ("M", "m"):
-            x, y = float(tokens[i]), float(tokens[i + 1]); i += 2
-            cx, cy = (cx + x, cy + y) if cmd == "m" else (x, y)
-            sx0, sy0 = cx, cy
-            px, py = tr(cx, cy)
-            out.append(f"M{fmt(px)} {fmt(py)}")
-            cmd = "l" if cmd == "m" else "L"
-        elif cmd in ("L", "l"):
-            x, y = float(tokens[i]), float(tokens[i + 1]); i += 2
-            cx, cy = (cx + x, cy + y) if cmd == "l" else (x, y)
-            px, py = tr(cx, cy)
-            out.append(f"L{fmt(px)} {fmt(py)}")
-        elif cmd in ("H", "h"):
-            x = float(tokens[i]); i += 1
-            cx = cx + x if cmd == "h" else x
-            px, py = tr(cx, cy)
-            out.append(f"L{fmt(px)} {fmt(py)}")
-        elif cmd in ("V", "v"):
-            y = float(tokens[i]); i += 1
-            cy = cy + y if cmd == "v" else y
-            px, py = tr(cx, cy)
-            out.append(f"L{fmt(px)} {fmt(py)}")
-        elif cmd in ("C", "c"):
-            x1, y1, x2, y2, x, y = map(float, tokens[i : i + 6]); i += 6
-            if cmd == "c":
-                x1 += cx; y1 += cy; x2 += cx; y2 += cy; x += cx; y += cy
-            cx, cy = x, y
-            p1x, p1y = tr(x1, y1); p2x, p2y = tr(x2, y2); px, py = tr(x, y)
-            out.append(f"C{fmt(p1x)} {fmt(p1y)} {fmt(p2x)} {fmt(p2y)} {fmt(px)} {fmt(py)}")
-        elif cmd in ("S", "s"):
-            x2, y2, x, y = map(float, tokens[i : i + 4]); i += 4
-            if cmd == "s":
-                x2 += cx; y2 += cy; x += cx; y += cy
-            cx, cy = x, y
-            p2x, p2y = tr(x2, y2); px, py = tr(x, y)
-            out.append(f"S{fmt(p2x)} {fmt(p2y)} {fmt(px)} {fmt(py)}")
-        else:
-            raise ValueError(f"Unsupported SVG command from potrace: {cmd}")
+        if len(toks[i]) == 1 and toks[i].isalpha():
+            cmd = toks[i]; i += 1
+            if cmd in "Zz": out.append("Z"); cx, cy = sx0, sy0; continue
+        if cmd in "Mm":
+            x, y = float(toks[i]), float(toks[i+1]); i += 2
+            cx, cy = (cx+x, cy+y) if cmd=="m" else (x, y); sx0, sy0 = cx, cy
+            px, py = tr(cx, cy); out.append(f"M{fmt(px)} {fmt(py)}"); cmd = "l" if cmd=="m" else "L"
+        elif cmd in "Ll":
+            x, y = float(toks[i]), float(toks[i+1]); i += 2
+            cx, cy = (cx+x, cy+y) if cmd=="l" else (x, y)
+            px, py = tr(cx, cy); out.append(f"L{fmt(px)} {fmt(py)}")
+        elif cmd in "Hh":
+            x = float(toks[i]); i += 1; cx = cx+x if cmd=="h" else x
+            px, py = tr(cx, cy); out.append(f"L{fmt(px)} {fmt(py)}")
+        elif cmd in "Vv":
+            y = float(toks[i]); i += 1; cy = cy+y if cmd=="v" else y
+            px, py = tr(cx, cy); out.append(f"L{fmt(px)} {fmt(py)}")
+        elif cmd in "Cc":
+            x1,y1,x2,y2,x,y = map(float, toks[i:i+6]); i += 6
+            if cmd=="c": x1+=cx; y1+=cy; x2+=cx; y2+=cy; x+=cx; y+=cy
+            cx, cy = x, y; p1,p2,p3 = tr(x1,y1), tr(x2,y2), tr(x,y)
+            out.append(f"C{fmt(p1[0])} {fmt(p1[1])} {fmt(p2[0])} {fmt(p2[1])} {fmt(p3[0])} {fmt(p3[1])}")
+        elif cmd in "Ss":
+            x2,y2,x,y = map(float, toks[i:i+4]); i += 4
+            if cmd=="s": x2+=cx; y2+=cy; x+=cx; y+=cy
+            cx, cy = x, y; p2,p3 = tr(x2,y2), tr(x,y)
+            out.append(f"S{fmt(p2[0])} {fmt(p2[1])} {fmt(p3[0])} {fmt(p3[1])}")
+        else: raise ValueError(f"Bad SVG cmd: {cmd}")
     return "".join(out)
 
-
-def trace_cropped_mask(sub_mask: np.ndarray, x0: int, y0: int, scale_out: float, turdsize: int, alphamax: float, opttol: float = 0.18) -> str:
+def trace_crop(sub_m, x0, y0, sc_out, turd, amax, opt=0.16):
     with tempfile.TemporaryDirectory() as td:
-        bmp_path = Path(td) / "c.bmp"
-        svg_path = Path(td) / "c.svg"
-        Image.fromarray(np.where(sub_mask, 0, 255).astype(np.uint8), mode="L").save(bmp_path)
-        subprocess.run(
-            ["potrace", str(bmp_path), "-s", "-t", str(turdsize), "-a", f"{alphamax:.2f}", "-O", f"{opttol:.2f}", "-o", str(svg_path)],
-            check=True,
-        )
-        root = ET.fromstring(svg_path.read_text(encoding="utf-8").encode("utf-8"))
+        bmp, svg = Path(td)/"c.bmp", Path(td)/"c.svg"
+        Image.fromarray(np.where(sub_m, 0, 255).astype(np.uint8), "L").save(bmp)
+        subprocess.run(["potrace", str(bmp), "-s", "-t", str(turd), "-a", f"{amax:.2f}", "-O", f"{opt:.2f}", "-o", str(svg)], check=True)
+        root = ET.fromstring(svg.read_bytes())
+    # Exact local tag match (fixes v2 bug where "<svg>".endswith("g") matched root!)
+    g = next((el for el in root.iter() if ltag(el.tag) == "g"), None)
+    if g is None: raise RuntimeError("Missing <g> in potrace SVG")
+    ts = g.attrib.get("transform", "")
+    if "translate(" not in ts or "scale(" not in ts: raise RuntimeError(f"Bad <g> transform: {ts!r}")
+    mt, ms = TR_T.search(ts), TR_S.search(ts)
+    txp, typ = float(mt.group(1)), float(mt.group(2) or 0)
+    sxp, syp = float(ms.group(1)), float(ms.group(2) or ms.group(1))
+    d = " ".join(bake_path(p.attrib["d"], (txp+x0)*sc_out, (typ+y0)*sc_out, sxp*sc_out, syp*sc_out)
+                 for p in g.iter() if ltag(p.tag) == "path" and p.attrib.get("d"))
+    if d:
+        vs = [float(v) for v in NUM_RE.findall(d)]
+        if vs and (min(vs) < -40 or max(vs) > VIEW_SIZE + 40):
+            raise RuntimeError(f"Baked coords out of bounds: {min(vs):.1f}..{max(vs):.1f} ({ts!r})")
+    return d
 
-    g = next((el for el in root.iter() if el.tag.endswith("g")), None)
-    if g is None:
-        return ""
-    tx_p, ty_p, sx_p, sy_p = parse_potrace_transform(g.attrib.get("transform", ""))
-    tx_eff = (tx_p + x0) * scale_out
-    ty_eff = (ty_p + y0) * scale_out
-    sx_eff = sx_p * scale_out
-    sy_eff = sy_p * scale_out
-
-    chunks = [bake_potrace_path(p.attrib["d"], tx_eff, ty_eff, sx_eff, sy_eff, precision=1)
-              for p in g.iter() if p.tag.endswith("path") and p.attrib.get("d")]
-    return " ".join(chunks)
-
-
-def decompose_layer_pieces(mask: np.ndarray, layer_name: str, rgb_u8: np.ndarray, min_area: int, turdsize: int, alphamax: float, opttol: float = 0.18):
+def trace_pieces(mask, name, rgb, min_a, turd, amax, opt=0.16):
     DEBUG_DIR.mkdir(parents=True, exist_ok=True)
-    Image.fromarray(np.where(mask, 255, 0).astype(np.uint8), mode="L").save(DEBUG_DIR / f"{layer_name}.png")
-    if int(mask.sum()) < min_area:
-        return []
-
-    H, W = mask.shape
-    scale_out = VIEW_SIZE / float(W)
-    lbl, _ = ndimage.label(mask, structure=np.ones((3, 3), dtype=np.uint8))
-
+    Image.fromarray(np.where(mask, 255, 0).astype(np.uint8), "L").save(DEBUG_DIR / f"{name}.png")
+    if int(mask.sum()) < min_a: return []
+    H, W = mask.shape; sc = VIEW_SIZE / float(W)
+    lbl, _ = ndimage.label(mask, structure=np.ones((3,3), np.uint8))
     comps = []
-    for idx, sl in enumerate(ndimage.find_objects(lbl), start=1):
-        if sl is None:
-            continue
-        ys, xs = sl
-        sub_full = lbl[ys, xs] == idx
-        area = int(sub_full.sum())
-        if area >= min_area:
-            comps.append((area, ys.start, ys.stop, xs.start, xs.stop, sub_full))
-    if not comps:
-        return []
-
-    overflow_mask = None
-    if len(comps) > MAX_PIECES_PER_LAYER:
+    for i, sl in enumerate(ndimage.find_objects(lbl), 1):
+        if sl is None: continue
+        ys, xs = sl; sf = lbl[ys, xs] == i; a = int(sf.sum())
+        if a >= min_a: comps.append((a, ys.start, ys.stop, xs.start, xs.stop, sf))
+    if not comps: return []
+    over = None
+    if len(comps) > MAX_PIECES:
         comps.sort(key=lambda c: c[0], reverse=True)
-        keep_comps = comps[: MAX_PIECES_PER_LAYER - 1]
-        overflow = comps[MAX_PIECES_PER_LAYER - 1 :]
-        overflow_mask = np.zeros((H, W), dtype=bool)
-        for _, y0, y1, x0, x1, sub_full in overflow:
-            overflow_mask[y0:y1, x0:x1] |= sub_full
-        comps = keep_comps
-
-    comps.sort(key=lambda c: (c[1] // max(1, H // 16), c[3]))
-
-    pad = 8
-    jobs = []
-    for piece_idx, (area, y0, y1, x0, x1, sub_full) in enumerate(comps, start=1):
-        px0, py0 = max(0, x0 - pad), max(0, y0 - pad)
-        px1, py1 = min(W, x1 + pad), min(H, y1 + pad)
-        padded = np.zeros((py1 - py0, px1 - px0), dtype=bool)
-        padded[(y0 - py0) : (y1 - py0), (x0 - px0) : (x1 - px0)] = sub_full
-        med_rgb = np.median(rgb_u8[y0:y1, x0:x1][sub_full], axis=0).astype(int)
-        piece_hex = f"#{med_rgb[0]:02x}{med_rgb[1]:02x}{med_rgb[2]:02x}"
-        jobs.append((f"{layer_name}-{piece_idx:03d}", padded, px0, py0, area, piece_hex, [
-            round(x0 * scale_out, 1), round(y0 * scale_out, 1),
-            round((x1 - x0) * scale_out, 1), round((y1 - y0) * scale_out, 1),
-        ]))
-
-    if overflow_mask is not None and overflow_mask.any():
-        ys_o, xs_o = np.where(overflow_mask)
-        py0, py1 = max(0, int(ys_o.min()) - pad), min(H, int(ys_o.max()) + 1 + pad)
-        px0, px1 = max(0, int(xs_o.min()) - pad), min(W, int(xs_o.max()) + 1 + pad)
-        med_rgb = np.median(rgb_u8[overflow_mask], axis=0).astype(int)
-        piece_hex = f"#{med_rgb[0]:02x}{med_rgb[1]:02x}{med_rgb[2]:02x}"
-        jobs.append((f"{layer_name}-rest", overflow_mask[py0:py1, px0:px1], px0, py0, int(overflow_mask.sum()), piece_hex, [
-            round(px0 * scale_out, 1), round(py0 * scale_out, 1),
-            round((px1 - px0) * scale_out, 1), round((py1 - py0) * scale_out, 1),
-        ]))
-
-    def _run(job):
-        pid, sub_m, px0, py0, area, phex, bbox = job
-        d = trace_cropped_mask(sub_m, px0, py0, scale_out, turdsize=turdsize, alphamax=alphamax, opttol=opttol)
-        return {"id": pid, "d": d, "area_px": area, "hex": phex, "bbox": bbox} if d else None
-
+        over = np.zeros((H, W), bool)
+        for _, y0, y1, x0, x1, sf in comps[MAX_PIECES-1:]: over[y0:y1, x0:x1] |= sf
+        comps = comps[:MAX_PIECES-1]
+    comps.sort(key=lambda c: (c[1]//max(1, H//16), c[3]))
+    pad, jobs = 8, []
+    for pi, (a, y0, y1, x0, x1, sf) in enumerate(comps, 1):
+        px0, py0, px1, py1 = max(0,x0-pad), max(0,y0-pad), min(W,x1+pad), min(H,y1+pad)
+        pd = np.zeros((py1-py0, px1-px0), bool); pd[y0-py0:y1-py0, x0-px0:x1-px0] = sf
+        jobs.append((f"{name}-{pi:03d}", pd, px0, py0, a, med_hex(rgb[y0:y1,x0:x1], sf),
+                     [round(x0*sc,1), round(y0*sc,1), round((x1-x0)*sc,1), round((y1-y0)*sc,1)]))
+    if over is not None and over.any():
+        yo, xo = np.where(over); py0, py1, px0, px1 = max(0,int(yo.min())-pad), min(H,int(yo.max())+1+pad), max(0,int(xo.min())-pad), min(W,int(xo.max())+1+pad)
+        jobs.append((f"{name}-rest", over[py0:py1,px0:px1], px0, py0, int(over.sum()), med_hex(rgb, over),
+                     [round(px0*sc,1), round(py0*sc,1), round((px1-px0)*sc,1), round((py1-py0)*sc,1)]))
+    def run(j):
+        d = trace_crop(j[1], j[2], j[3], sc, turd, amax, opt)
+        return {"id": j[0], "d": d, "area_px": j[4], "hex": j[5], "bbox": j[6]} if d else None
     with ThreadPoolExecutor(max_workers=min(4, os.cpu_count() or 2)) as ex:
-        return [r for r in ex.map(_run, jobs) if r is not None]
+        return [r for r in ex.map(run, jobs) if r]
 
+def decompose_all(rgb, valid, person):
+    lab = rgb2lab(rgb.astype(np.float32)/255.0); L, A, B = lab[...,0], lab[...,1], lab[...,2]; C = np.hypot(A, B)
+    bg_reg = valid & (~person); W = rgb.shape[1]
+    ys, xs = np.where(person); y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
+    ph, pw = max(1, y1-y0), max(1, x1-x0); yy, xx = np.mgrid[0:rgb.shape[0], 0:W]
+    upper = person & (yy < y0 + ph*0.50)
+    eye_z = person & (yy > y0+ph*0.25) & (yy < y0+ph*0.48) & (xx > x0+pw*0.22) & (xx < x0+pw*0.78)
+    mouth_z = person & (yy > y0+ph*0.48) & (yy < y0+ph*0.58) & (xx > x0+pw*0.36) & (xx < x0+pw*0.64)
+    torso = person & (yy > y0 + ph*0.62)
 
-def build_master_svg(layers_data: dict, colors: dict) -> str:
-    root = ET.Element("svg", {
-        "xmlns": "http://www.w3.org/2000/svg",
-        "viewBox": f"0 0 {VIEW_SIZE} {VIEW_SIZE}",
-        "width": "100%",
-        "height": "100%",
-        "role": "img",
-        "aria-label": "Dynamic Layered Themeable Avatar",
-    })
-    style = ET.SubElement(root, "style")
-    style.text = "\n" + "\n".join(f"    .av-{name} {{ fill: var({var}, {colors[name]}); }}" for name, var, _ in LAYER_META) + "\n  "
-    for name, _, _ in LAYER_META:
-        g = ET.SubElement(root, "g", {"id": f"layer-{name}", "class": f"av-{name}"})
-        if name == "bg":
-            ET.SubElement(g, "rect", {"id": "bg-canvas", "x": "0", "y": "0", "width": str(VIEW_SIZE), "height": str(VIEW_SIZE)})
+    bg_sh = split_shades(bg_reg, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
+    bg_hex, pat_sh = "#e4c8ff", []
+    if bg_sh:
+        be = max(bg_sh, key=lambda x: int(x[0].sum())); bg_hex = be[1]
+        pat_sh = [x for x in bg_sh if x is not be]
+
+    dark = clean(person & ((L<8.5)|((L<14.5)&(C<9.5))), 20)
+    seed = ndimage.binary_opening(dark, structure=disk(max(5, round(W*0.007)))) & upper
+    hair = seed.copy(); allow = ndimage.binary_dilation(seed, iterations=max(12, int(W*0.017))) & upper
+    for _ in range(max(12, int(W*0.017))):
+        nx = ndimage.binary_dilation(hair, iterations=1) & dark & allow
+        if np.array_equal(nx, hair): break
+        hair = nx
+    ink = dark & (~ndimage.binary_erosion(hair, iterations=1))
+
+    near_h = ndimage.binary_dilation(hair, iterations=max(10, int(W*0.012)))
+    hi_all = clean(upper & (~hair) & (~ink) & near_h & (L>=8.5) & (L<=48) & (C<16), max(22, W//32))
+    hi_sh = split_shades(hi_all, rgb, lab, 2, 0.04, 5.0, max(20, W//36))
+
+    iris = clean(eye_z & (~ink) & (~hair) & (L<36) & (A>2.5), max(18, W//36))
+    be_m = eye_z & (~ink) & (~hair) & (~iris) & (L>84) & (C<14)
+    el, en = ndimage.label(be_m); ew, eg = np.zeros_like(be_m), np.zeros_like(be_m)
+    for eid in range(1, en+1):
+        c = el == eid; n = int(c.sum())
+        if n >= int(W*W*0.00018): ew |= c
+        elif n >= max(8, int(W*W*0.000005)): eg |= c
+
+    skin_all = clean(person & (~hair) & (~ink) & (~hi_all) & (~ew) & (~eg) & (~iris) & (A>2.5) & (B>4) & (L>38) & (yy < y0+ph*0.80), max(70, W//12), 1)
+    lips = clean(mouth_z & skin_all & (A>13.0), max(24, W//28))
+    skin_sh = split_shades(skin_all & (~lips), rgb, lab, 3, 0.015, 4.2, max(40, W//18))
+
+    shirt_all = clean(torso & (~hair) & (~ink) & (~hi_all) & (~skin_all) & (~ew), max(120, W//10), 1)
+    btn = np.zeros_like(shirt_all)
+    if shirt_all.any():
+        pl = shirt_all & (np.abs(xx - (x0+x1)*0.5) < pw*0.085)
+        btn = clean(pl & (L > float(np.median(L[shirt_all])) + 5.5), max(18, W//36))
+    shirt_sh = split_shades(shirt_all & (~btn), rgb, lab, 3, 0.015, 3.8, max(55, W//14))
+
+    tr_r = max(2, W//680)
+    plan = [("bg", "bg", bg_hex, 0, 1, None, 0, 0, 0, 0)]
+    for i, (m, c, _) in enumerate(pat_sh):
+        plan.append((f"bg-pattern-{i+1}" if len(pat_sh)>1 else "bg-pattern", "pattern", c, i, len(pat_sh), m, max(28,W//36), 12, 1.05, 0.16))
+    for i, (m, c, _) in enumerate(shirt_sh):
+        plan.append((f"shirt-s{i+1}", "shirt", c, i, len(shirt_sh), (ndimage.binary_dilation(shirt_all&(~btn),iterations=tr_r)&person) if i==0 else m, max(55,W//14), 10, 1.0, 0.16))
+    if btn.any(): plan.append(("shirt-btn", "shirt_btn", med_hex(rgb,btn,"#c4d8f8"), 0, 1, btn, max(16,W//40), 4, 1.15, 0.14))
+    for i, (m, c, _) in enumerate(skin_sh):
+        plan.append((f"skin-s{i+1}", "skin", c, i, len(skin_sh), (ndimage.binary_dilation(skin_all,iterations=tr_r)&person) if i==0 else m, max(40,W//18), 10, 1.02, 0.16))
+    if lips.any(): plan.append(("lips", "lips", med_hex(rgb,lips,"#eebaa6"), 0, 1, lips, max(24,W//28), 5, 1.1, 0.15))
+    if ew.any(): plan.append(("eye-white", "eye", med_hex(rgb,ew,"#fcfafb"), 0, 1, ew, max(24,W//28), 4, 1.1, 0.14))
+    if iris.any(): plan.append(("eye-iris", "eye", med_hex(rgb,iris,"#2c1612"), 0, 1, iris, max(18,W//32), 4, 1.15, 0.13))
+    if eg.any(): plan.append(("eye-glint", "eye", med_hex(rgb,eg,"#ffffff"), 0, 1, eg, max(8,W//80), 2, 1.2, 0.12))
+    if hair.any(): plan.append(("hair-base", "hair", med_hex(rgb,hair,"#08080a"), 0, 1, hair, max(80,W//12), 8, 0.88, 0.14))
+    for i, (m, c, _) in enumerate(hi_sh):
+        plan.append((f"hair-hi-{i+1}" if len(hi_sh)>1 else "hair-hi", "hair_hi", c, i, len(hi_sh), m, max(20,W//32), 5, 1.05, 0.15))
+    if ink.any(): plan.append(("ink-outline", "ink", med_hex(rgb,ink,"#060608"), 0, 1, ink, max(16,W//40), 4, 0.85, 0.13))
+    return plan
+
+def css_fill(li):
+    nm, c, f, si = li["name"], li["color"], li["family"], li["shade_idx"]
+    if nm == "bg": return f"var(--av-bg, {c})"
+    if f == "pattern": return f"var(--av-pattern-{si+1}, color-mix(in srgb, var(--av-pattern, {c}) {max(45,100-si*24)}%, var(--av-bg, #000)))"
+    if f == "shirt": return f"var(--av-shirt, {c})" if si==0 else f"var(--av-shirt-s{si+1}, color-mix(in srgb, var(--av-shirt, {c}) {max(42,100-si*22)}%, #0b0e16))"
+    if f == "shirt_btn": return f"var(--av-shirt-btn, {c})"
+    return f"var(--av-{nm}, {c})"
+
+def write_outputs(ll):
+    sr = ET.Element("svg", {"xmlns":"http://www.w3.org/2000/svg","viewBox":f"0 0 {VIEW_SIZE} {VIEW_SIZE}","width":"100%","height":"100%"})
+    ET.SubElement(sr, "style").text = "\n" + "\n".join(f"  .av-{li['name']}{{fill:{css_fill(li)}}}" for li in ll) + "\n"
+    xr, ns = vec_root()
+    for li in ll:
+        nm, pcs = li["name"], li["pieces"]
+        sg = ET.SubElement(sr, "g", {"id":f"layer-{nm}","class":f"av-{nm}","data-family":li["family"]})
+        xg = ET.SubElement(xr, "group", {f"{{{ns}}}name":f"layer_{nm.replace('-','_')}"})
+        if nm == "bg":
+            ET.SubElement(sg, "rect", {"id":"bg-canvas","width":str(VIEW_SIZE),"height":str(VIEW_SIZE)})
+            ET.SubElement(xg, "path", {f"{{{ns}}}name":"bg_canvas",f"{{{ns}}}fillColor":li["color"],f"{{{ns}}}pathData":f"M0 0H{VIEW_SIZE}V{VIEW_SIZE}H0Z"})
         else:
-            for p in layers_data.get(name, []):
-                ET.SubElement(g, "path", {"id": p["id"], "data-color": p["hex"], "d": p["d"]})
-    xml_s = xml_to_str(root)
-    ET.fromstring(xml_s.encode("utf-8"))
-    return xml_s
+            for p in pcs:
+                ET.SubElement(sg, "path", {"id":p["id"],"data-color":p["hex"],"d":p["d"]})
+                ET.SubElement(xg, "path", {f"{{{ns}}}name":p["id"].replace("-","_"),f"{{{ns}}}fillColor":li["color"],f"{{{ns}}}pathData":p["d"]})
+    svg_txt = to_xml(sr); xml_txt = '<?xml version="1.0" encoding="utf-8"?>\n' + to_xml(xr)
+    ET.fromstring(svg_txt.encode()); ET.fromstring(xml_txt.encode())
+    (OUTPUT_DIR/"avatar-dynamic.svg").write_text(svg_txt, encoding="utf-8")
+    if Path("svgo.config.mjs").exists():
+        try: subprocess.run(["svgo", str(OUTPUT_DIR/"avatar-dynamic.svg"), "--config", "svgo.config.mjs", "-o", str(OUTPUT_DIR/"avatar-dynamic.svg")], check=False, timeout=60)
+        except Exception: pass
+    svg_txt = (OUTPUT_DIR/"avatar-dynamic.svg").read_text(encoding="utf-8")
+    (OUTPUT_DIR/"avatar-android.xml").write_text(xml_txt, encoding="utf-8")
 
-
-def build_master_android_xml(layers_data: dict, colors: dict) -> str:
-    android_ns = "http://schemas.android.com/apk/res/android"
-    attrs = {
-        f"{{{android_ns}}}width": "512dp",
-        f"{{{android_ns}}}height": "512dp",
-        f"{{{android_ns}}}viewportWidth": str(VIEW_SIZE),
-        f"{{{android_ns}}}viewportHeight": str(VIEW_SIZE),
-    }
-    if HAS_LXML:
-        root = ET.Element("vector", attrs, nsmap={"android": android_ns})
-    else:
-        ET.register_namespace("android", android_ns)
-        root = ET.Element("vector", attrs)
-    for name, _, _ in LAYER_META:
-        g = ET.SubElement(root, "group", {f"{{{android_ns}}}name": f"layer_{name.replace('-', '_')}"})
-        if name == "bg":
-            ET.SubElement(g, "path", {
-                f"{{{android_ns}}}name": "bg_canvas",
-                f"{{{android_ns}}}fillColor": colors["bg"],
-                f"{{{android_ns}}}pathData": f"M0 0H{VIEW_SIZE}V{VIEW_SIZE}H0Z",
-            })
-        else:
-            for p in layers_data.get(name, []):
-                ET.SubElement(g, "path", {
-                    f"{{{android_ns}}}name": p["id"].replace("-", "_"),
-                    f"{{{android_ns}}}fillColor": colors[name],
-                    f"{{{android_ns}}}pathData": p["d"],
-                })
-    out = '<?xml version="1.0" encoding="utf-8"?>\n' + xml_to_str(root)
-    ET.fromstring(out.encode("utf-8"))
-    return out
-
-
-def export_standalone_layers(layers_data: dict, colors: dict):
     LAYERS_DIR.mkdir(parents=True, exist_ok=True)
-    android_ns = "http://schemas.android.com/apk/res/android"
-    manifest = {"viewBox": [VIEW_SIZE, VIEW_SIZE], "workSize": WORK_SIZE, "layers": []}
-
-    for idx, (name, css_var, dynamic) in enumerate(LAYER_META, start=1):
-        pieces = layers_data.get(name, [])
-        fname = f"{idx:02d}_{name.replace('-', '_')}"
-
-        svg_root = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {VIEW_SIZE} {VIEW_SIZE}", "width": "100%", "height": "100%"})
-        g = ET.SubElement(svg_root, "g", {"id": f"layer-{name}", "fill": colors[name]})
-        if name == "bg":
-            ET.SubElement(g, "rect", {"id": "bg-canvas", "x": "0", "y": "0", "width": str(VIEW_SIZE), "height": str(VIEW_SIZE)})
+    for old in list(LAYERS_DIR.glob("*.svg")) + list(LAYERS_DIR.glob("*.xml")): old.unlink()
+    manifest = {"viewBox":[VIEW_SIZE,VIEW_SIZE],"workSize":WORK_SIZE,"version":"3","layers":[]}
+    for idx, li in enumerate(ll, 1):
+        nm, pcs = li["name"], li["pieces"]; fn = f"{idx:02d}_{nm.replace('-','_')}"
+        ls = ET.Element("svg", {"xmlns":"http://www.w3.org/2000/svg","viewBox":f"0 0 {VIEW_SIZE} {VIEW_SIZE}","width":"100%","height":"100%"})
+        lg = ET.SubElement(ls, "g", {"id":f"layer-{nm}","fill":li["color"]})
+        lx, lns = vec_root(); lxg = ET.SubElement(lx, "group", {f"{{{lns}}}name":f"layer_{nm.replace('-','_')}"})
+        if nm == "bg":
+            ET.SubElement(lg, "rect", {"width":str(VIEW_SIZE),"height":str(VIEW_SIZE)})
+            ET.SubElement(lxg, "path", {f"{{{lns}}}name":"bg_canvas",f"{{{lns}}}fillColor":li["color"],f"{{{lns}}}pathData":f"M0 0H{VIEW_SIZE}V{VIEW_SIZE}H0Z"})
         else:
-            for p in pieces:
-                ET.SubElement(g, "path", {"id": p["id"], "data-color": p["hex"], "d": p["d"]})
-        (LAYERS_DIR / f"{fname}.svg").write_text(xml_to_str(svg_root), encoding="utf-8")
+            for p in pcs:
+                ET.SubElement(lg, "path", {"id":p["id"],"data-color":p["hex"],"d":p["d"]})
+                ET.SubElement(lxg, "path", {f"{{{lns}}}name":p["id"].replace("-","_"),f"{{{lns}}}fillColor":li["color"],f"{{{lns}}}pathData":p["d"]})
+        (LAYERS_DIR/f"{fn}.svg").write_text(to_xml(ls), encoding="utf-8")
+        (LAYERS_DIR/f"{fn}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n'+to_xml(lx), encoding="utf-8")
+        if EXPORT_EL and nm != "bg" and pcs:
+            ed = ELEMENTS_DIR/nm; ed.mkdir(parents=True, exist_ok=True)
+            for p in pcs:
+                er = ET.Element("svg", {"xmlns":"http://www.w3.org/2000/svg","viewBox":f"0 0 {VIEW_SIZE} {VIEW_SIZE}"})
+                ET.SubElement(er, "path", {"id":p["id"],"fill":p["hex"],"d":p["d"]})
+                (ed/f"{p['id']}.svg").write_text(to_xml(er), encoding="utf-8")
+        manifest["layers"].append({"index":idx,"name":nm,"family":li["family"],"defaultColor":li["color"],"cssFill":css_fill(li),
+                                   "svgFile":f"layers/{fn}.svg","xmlFile":f"layers/{fn}.xml","pieceCount":1 if nm=="bg" else len(pcs),
+                                   "pieces":[{"id":p["id"],"hex":p["hex"],"areaPx":p["area_px"],"bbox":p["bbox"]} for p in pcs]})
+    (LAYERS_DIR/"manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
+    return svg_txt, manifest
 
-        attrs = {
-            f"{{{android_ns}}}width": "512dp", f"{{{android_ns}}}height": "512dp",
-            f"{{{android_ns}}}viewportWidth": str(VIEW_SIZE), f"{{{android_ns}}}viewportHeight": str(VIEW_SIZE),
-        }
-        if HAS_LXML:
-            x_root = ET.Element("vector", attrs, nsmap={"android": android_ns})
-        else:
-            ET.register_namespace("android", android_ns)
-            x_root = ET.Element("vector", attrs)
-        xg = ET.SubElement(x_root, "group", {f"{{{android_ns}}}name": f"layer_{name.replace('-', '_')}"})
-        if name == "bg":
-            ET.SubElement(xg, "path", {
-                f"{{{android_ns}}}name": "bg_canvas",
-                f"{{{android_ns}}}fillColor": colors["bg"],
-                f"{{{android_ns}}}pathData": f"M0 0H{VIEW_SIZE}V{VIEW_SIZE}H0Z",
-            })
-        else:
-            for p in pieces:
-                ET.SubElement(xg, "path", {
-                    f"{{{android_ns}}}name": p["id"].replace("-", "_"),
-                    f"{{{android_ns}}}fillColor": colors[name],
-                    f"{{{android_ns}}}pathData": p["d"],
-                })
-        (LAYERS_DIR / f"{fname}.xml").write_text('<?xml version="1.0" encoding="utf-8"?>\n' + xml_to_str(x_root), encoding="utf-8")
-
-        if EXPORT_ELEMENTS and name != "bg" and pieces:
-            el_dir = ELEMENTS_DIR / name
-            el_dir.mkdir(parents=True, exist_ok=True)
-            for p in pieces:
-                er = ET.Element("svg", {"xmlns": "http://www.w3.org/2000/svg", "viewBox": f"0 0 {VIEW_SIZE} {VIEW_SIZE}"})
-                ET.SubElement(er, "path", {"id": p["id"], "fill": p["hex"], "d": p["d"]})
-                (el_dir / f"{p['id']}.svg").write_text(xml_to_str(er), encoding="utf-8")
-
-        manifest["layers"].append({
-            "index": idx, "name": name, "cssVar": css_var, "themeable": dynamic,
-            "defaultColor": colors[name], "svgFile": f"layers/{fname}.svg", "xmlFile": f"layers/{fname}.xml",
-            "pieceCount": 1 if name == "bg" else len(pieces),
-            "pieces": [{"id": p["id"], "hex": p["hex"], "areaPx": p["area_px"], "bbox": p["bbox"]} for p in pieces],
-        })
-
-    (LAYERS_DIR / "manifest.json").write_text(json.dumps(manifest, indent=2), encoding="utf-8")
-    return manifest
-
-
-def run_svgo_if_available(svg_path: Path):
-    cfg_path = Path("svgo.config.mjs")
-    if not cfg_path.exists():
-        return False
-    try:
-        res = subprocess.run(["svgo", str(svg_path), "--config", str(cfg_path), "-o", str(svg_path)], capture_output=True, text=True, timeout=60)
-        if res.returncode == 0:
-            print(f"[SVGO] Optimized {svg_path} ({svg_path.stat().st_size:,} bytes)")
-            return True
-        print(f"[SVGO] Skipped ({res.stderr.strip()})")
-    except FileNotFoundError:
-        print("[SVGO] Not installed — keeping clean lxml SVG.")
-    except Exception as exc:
-        print(f"[SVGO] Skipped: {exc}")
-    return False
-
-
-def run_vtracer_reference(src_rgb_u8: np.ndarray, out_path: Path) -> bool:
-    try:
-        import vtracer
-    except ImportError as exc:
-        print(f"[VTracer] Import failed: {exc}")
-        return False
-
+def run_vtracer(rgb, out_p):
+    try: import vtracer
+    except ImportError: return
     try:
         with tempfile.TemporaryDirectory() as td:
-            in_png = Path(td) / "in.png"
-            raw_svg = Path(td) / "raw.svg"
-            Image.fromarray(
-                cv2.resize(src_rgb_u8, (1024, 1024), interpolation=cv2.INTER_AREA),
-                mode="RGB",
-            ).save(in_png)
+            ip, rs = Path(td)/"in.png", Path(td)/"raw.svg"
+            Image.fromarray(cv2.resize(rgb,(1024,1024),interpolation=cv2.INTER_AREA)).save(ip)
             fn = vtracer.convert_image_to_svg_py
-            desired = {
-                "colormode": "color",
-                "hierarchical": "stacked",
-                "mode": "spline",
-                "filter_speckle": 4,
-                "color_precision": 7,
-                "layer_difference": 10,
-                "corner_threshold": 55,
-                "length_threshold": 3.5,
-                "max_iterations": 12,
-                "splice_threshold": 45,
-                "path_precision": 2,
-            }
-
-            called = False
-            try:
-                sig = inspect.signature(fn)
-                kwargs = {k: v for k, v in desired.items() if k in sig.parameters}
-                if kwargs:
-                    fn(str(in_png), str(raw_svg), **kwargs)
-                    called = True
-            except Exception as exc:
-                print(f"[VTracer] signature/kwargs failed ({type(exc).__name__}: {exc})")
-
-            if not called:
-                try:
-                    fn(str(in_png), str(raw_svg), **desired)
-                    called = True
-                except Exception as exc:
-                    print(f"[VTracer] direct kwargs failed ({type(exc).__name__}: {exc})")
-
-            if not called:
-                try:
-                    fn(str(in_png), str(raw_svg), colormode="color", mode="spline")
-                    called = True
-                except Exception as exc:
-                    print(f"[VTracer] minimal kwargs failed ({type(exc).__name__}: {exc})")
-
-            if not called:
-                fn(str(in_png), str(raw_svg))
-
-            if not raw_svg.exists() or raw_svg.stat().st_size == 0:
-                print("[VTracer] Output SVG was not created.")
-                return False
-
+            kw0 = {"colormode":"color","hierarchical":"stacked","mode":"spline","filter_speckle":4,"color_precision":7,"layer_difference":10,"corner_threshold":55,"length_threshold":3.5,"max_iterations":12,"splice_threshold":45,"path_precision":2}
+            for call in (lambda: fn(str(ip),str(rs),**{k:v for k,v in kw0.items() if k in inspect.signature(fn).parameters}),
+                         lambda: fn(str(ip),str(rs),**kw0),
+                         lambda: fn(str(ip),str(rs),colormode="color",mode="spline"),
+                         lambda: fn(str(ip),str(rs))):
+                try: call(); break
+                except Exception as e: print(f"[VTracer] retry: {e}")
+            if not rs.exists() or rs.stat().st_size == 0: return
             try:
                 from scour import scour
-                opts = scour.sanitizeOptions()
-                opts.strip_comments = True
-                opts.digits = 2
-                opts.indent_type = "none"
-                out_path.write_text(
-                    scour.scourString(raw_svg.read_text(encoding="utf-8"), opts),
-                    encoding="utf-8",
-                )
-            except Exception:
-                out_path.write_text(raw_svg.read_text(encoding="utf-8"), encoding="utf-8")
+                op = scour.sanitizeOptions(); op.strip_comments=True; op.digits=2; op.indent_type="none"
+                out_p.write_text(scour.scourString(rs.read_text(encoding="utf-8"), op), encoding="utf-8")
+            except Exception: out_p.write_text(rs.read_text(encoding="utf-8"), encoding="utf-8")
+            print(f"[VTracer] saved {out_p.stat().st_size:,} bytes")
+    except Exception as e: print(f"[VTracer] skip: {e}")
 
-        print(f"[VTracer] Saved {out_path} ({out_path.stat().st_size:,} bytes)")
-        return True
-    except Exception as exc:
-        print(f"[VTracer] Skipped ({type(exc).__name__}): {exc}")
-        return False
-
-
-def render_concrete_svg(svg_text: str, pal: dict, size: int = 512) -> np.ndarray:
+def render_svg(svg_txt, ll, ov=None, sz=512):
     import cairosvg
-    style_txt = "<style>" + "".join(f".av-{name}{{fill:{pal[name]}}}" for name, _, _ in LAYER_META) + "</style>"
-    themed = re.sub(r"<style>[\s\S]*?</style>", lambda _: style_txt, svg_text, count=1)
-    png_bytes = cairosvg.svg2png(bytestring=themed.encode("utf-8"), output_width=size, output_height=size)
-    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
-        tf.write(png_bytes); tmp = tf.name
-    try:
-        return np.asarray(Image.open(tmp).convert("RGB"), dtype=np.uint8)
-    finally:
-        os.remove(tmp)
+    st = "<style>" + "".join(f".av-{li['name']}{{fill:{ov(li) if ov else li['color']}}}" for li in ll) + "</style>"
+    pb = cairosvg.svg2png(bytestring=re.sub(r"<style>[\s\S]*?</style>", lambda _: st, svg_txt, count=1).encode(), output_width=sz, output_height=sz)
+    with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf: tf.write(pb); tmp = tf.name
+    try: return np.asarray(Image.open(tmp).convert("RGB"), np.uint8)
+    finally: os.remove(tmp)
 
-
-def build_qa_and_previews(orig_rgb_u8: np.ndarray, svg_text: str, vtracer_path: Path, colors: dict, manifest: dict):
-    report = {"ssim_vs_original": None, "total_layers": len(manifest["layers"]), "total_pieces": sum(l["pieceCount"] for l in manifest["layers"])}
+def write_qa_html(orig, svg_txt, ll, vt_p, man):
+    rep = {"version":"3","ssim":None,"layers":len(man["layers"]),"paths":sum(l["pieceCount"] for l in man["layers"])}
     try:
         import cairosvg
-        orig_512 = cv2.resize(orig_rgb_u8, (512, 512), interpolation=cv2.INTER_AREA)
-        vec_512 = render_concrete_svg(svg_text, colors, size=512)
-        score = float(ssim(orig_512, vec_512, channel_axis=-1, data_range=255))
-        report["ssim_vs_original"] = round(score, 4)
-        print(f"[QA] SSIM similarity vs original: {score:.4f}")
-
-        tile, pad = 280, 16
-        mask = Image.new("L", (tile, tile), 0)
-        ImageDraw.Draw(mask).ellipse((4, 4, tile - 4, tile - 4), fill=255)
-
-        def circle_tile(rgb_arr):
-            im = Image.fromarray(rgb_arr).resize((tile, tile), Image.Resampling.LANCZOS).convert("RGBA")
-            out = Image.new("RGBA", (tile, tile), (18, 16, 22, 255))
-            out.paste(im, (0, 0), mask)
-            return out
-
-        tiles = [("Original Input", circle_tile(orig_rgb_u8)), (f"Dynamic v2 (SSIM {score:.3f})", circle_tile(vec_512))]
-        if vtracer_path.exists():
+        v5 = render_svg(svg_txt, ll, None, 512)
+        sc = float(ssim(cv2.resize(orig,(512,512),interpolation=cv2.INTER_AREA), v5, channel_axis=-1, data_range=255))
+        rep["ssim"] = round(sc, 4); print(f"[QA] SSIM={sc:.4f}")
+        t, pd = 280, 16; cm = Image.new("L",(t,t),0); ImageDraw.Draw(cm).ellipse((4,4,t-4,t-4),fill=255)
+        def ct(a):
+            o = Image.new("RGBA", (t, t), (18, 16, 22, 255))
+            o.paste(Image.fromarray(a).resize((t, t), Image.Resampling.LANCZOS).convert("RGBA"), (0, 0), cm)
+            return o
+        tiles = [("Original", ct(orig)), (f"v3 (SSIM {sc:.3f})", ct(v5))]
+        if vt_p.exists():
             try:
-                vb = cairosvg.svg2png(url=str(vtracer_path), output_width=tile, output_height=tile)
-                with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf:
-                    tf.write(vb); vt = tf.name
-                try:
-                    tiles.append(("VTracer Full", circle_tile(np.asarray(Image.open(vt).convert("RGB")))))
-                finally:
-                    os.remove(vt)
-            except Exception:
-                pass
-
-        for lbl, bg, pat, sh in [
-            ("Purple (Dark)", "#644667", "#e0bbe1", "#2b3248"),
-            ("Blue (Dark)",   "#354c7b", "#aec6ff", "#1e3050"),
-            ("Green (Light)", "#abeab9", "#2f6a43", "#255237"),
-            ("Amber (Dark)",  "#694700", "#f1c37c", "#47300d"),
-            ("Mono (Dark)",   "#3d3d3d", "#b5b5b5", "#1c1c1c"),
-        ]:
-            p = dict(colors)
-            p["bg"] = bg; p["bg-pattern"] = pat
-            p["shirt-base"] = sh; p["shirt-shadow"] = mix_hex(sh, "#000000", 0.72)
-            p["shirt-buttons"] = mix_hex(sh, "#ffffff", 0.62)
-            tiles.append((lbl, circle_tile(render_concrete_svg(svg_text, p, size=tile))))
-
-        cols = 4
-        rows = (len(tiles) + cols - 1) // cols
-        sheet = Image.new("RGB", (cols * tile + (cols + 1) * pad, rows * (tile + 28) + (rows + 1) * pad), (18, 16, 22))
-        draw = ImageDraw.Draw(sheet)
-        for idx, (lbl, im) in enumerate(tiles):
-            r, c = divmod(idx, cols)
-            x, y = pad + c * (tile + pad), pad + r * (tile + 28 + pad)
-            sheet.paste(im.convert("RGB"), (x, y))
-            draw.text((x + 10, y + tile + 6), lbl, fill=(240, 232, 244))
-        sheet.save(OUTPUT_DIR / "preview-compare.png")
-    except Exception as exc:
-        print(f"[QA] Preview/SSIM skipped: {exc}")
-
-    (OUTPUT_DIR / "report.json").write_text(json.dumps(report, indent=2), encoding="utf-8")
-
-    summary_path = os.environ.get("GITHUB_STEP_SUMMARY", "")
-    if summary_path:
-        lines = [
-            "## Avatar Vectorizer v2 Summary",
-            f"- **SSIM vs Original:** `{report['ssim_vs_original']}`",
-            f"- **Total Layers:** `{report['total_layers']}` | **Total Individual XML Paths:** `{report['total_pieces']}`",
-            "",
-            "| # | Layer | Pieces | Default Hex | CSS Variable |",
-            "| ---: | :--- | ---: | :--- | :--- |",
-        ]
-        for l in manifest["layers"]:
-            lines.append(f"| {l['index']} | `{l['name']}` | {l['pieceCount']} | `{l['defaultColor']}` | `{l['cssVar']}` |")
-        with open(summary_path, "a", encoding="utf-8") as sf:
-            sf.write("\n".join(lines) + "\n")
-
-
-def build_interactive_html(svg_text: str, colors: dict, manifest: dict):
-    t_rows = []
-    for name, l_pri, l_pc, l_sc, l_osc, l_tc, d_pri, d_pc, d_sc, d_osc, d_tc in PORTFOLIO_THEMES:
-        t_rows.append(
-            f'{{name:{name!r},'
-            f'l:{{bg:{l_pc!r},pat:{mix_hex(l_pri, l_pc, 0.40)!r},sh:{mix_hex(l_pri, "#1a2030", 0.55)!r},shs:{mix_hex(l_pri, "#0a0e18", 0.45)!r},btn:{mix_hex(l_pri, "#ffffff", 0.45)!r}}},'
-            f'd:{{bg:{d_pc!r},pat:{mix_hex(d_pri, d_pc, 0.45)!r},sh:{mix_hex(d_sc, "#101622", 0.72)!r},shs:{mix_hex(d_sc, "#05070c", 0.65)!r},btn:{mix_hex(d_pri, d_sc, 0.55)!r}}}}}'
-        )
-    css_defaults = " ".join(f"{var}:{colors[name]};" for name, var, _ in LAYER_META)
-    layer_checks = "\n    ".join(
-        f'<label class="chk"><input type="checkbox" checked data-layer="layer-{l["name"]}">'
-        f'<span>{l["name"]} <small>({l["pieceCount"]})</small></span></label>'
-        for l in manifest["layers"]
-    )
-    html_page = f"""<!doctype html>
-<html lang="en">
-<head>
-<meta charset="utf-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>Avatar Vectorizer v2 — Layer &amp; 13-Theme Inspector</title>
-<style>
-  :root {{ {css_defaults} }}
-  * {{ box-sizing:border-box; }}
-  body {{ margin:0; font-family:system-ui,sans-serif; background:#141118; color:#f2e8f6; padding:20px 16px; display:flex; flex-direction:column; align-items:center; gap:16px; }}
-  .stage {{ width:min(320px,82vw); aspect-ratio:1; border-radius:50%; overflow:hidden; box-shadow:0 16px 40px rgba(0,0,0,.45); }}
-  .stage svg {{ width:100%; height:100%; display:block; }}
-  .stage svg * {{ transition:fill .26s ease, opacity .2s ease; }}
-  .box {{ width:min(760px,100%); background:#1e1824; border-radius:20px; padding:14px 16px; }}
-  .row {{ display:flex; flex-wrap:wrap; gap:8px; justify-content:center; }}
-  .grid {{ display:grid; grid-template-columns:repeat(auto-fill,minmax(165px,1fr)); gap:8px; }}
-  .chk {{ display:flex; align-items:center; gap:6px; font-size:13px; background:#2b2333; padding:6px 10px; border-radius:10px; cursor:pointer; }}
-  .chk small {{ opacity:.7; }}
-  button {{ border:0; border-radius:999px; padding:8px 14px; font-weight:650; background:#2b2333; color:#f2e8f6; cursor:pointer; }}
-  button.act {{ background:#e0bbe1; color:#361c3a; }}
-  label.cp {{ display:flex; align-items:center; gap:6px; font-size:13px; }}
-</style>
-</head>
-<body>
-  <h2 style="margin:0">Avatar Vectorizer v2 — Inspector</h2>
-  <div class="stage" id="av">{svg_text}</div>
-  <div class="row"><button id="mode-btn" class="act">Dark Mode</button></div>
-  <div class="row" id="themes"></div>
-  <div class="box row">
-    <label class="cp">BG <input type="color" id="p-bg" value="{colors['bg']}"></label>
-    <label class="cp">Pattern <input type="color" id="p-pat" value="{colors['bg-pattern']}"></label>
-    <label class="cp">Shirt <input type="color" id="p-sh" value="{colors['shirt-base']}"></label>
-    <label class="cp">Shadow <input type="color" id="p-shs" value="{colors['shirt-shadow']}"></label>
-    <label class="cp">Buttons <input type="color" id="p-btn" value="{colors['shirt-buttons']}"></label>
-    <label class="cp">Hair <input type="color" id="p-hr" value="{colors['hair-base']}"></label>
-  </div>
-  <div class="box">
-    <div style="font-size:13px;font-weight:700;margin-bottom:8px">Toggle Individual XML Layers (piece counts)</div>
-    <div class="grid">{layer_checks}</div>
-  </div>
-<script>
-  const THEMES = [{", ".join(t_rows)}];
-  let dark = true, cur = 0;
-  const r = document.documentElement.style;
-  const tb = document.getElementById('themes'), mb = document.getElementById('mode-btn');
-  function apply() {{
-    const p = THEMES[cur][dark ? 'd' : 'l'];
-    r.setProperty('--av-bg', p.bg); r.setProperty('--av-pattern', p.pat);
-    r.setProperty('--av-shirt', p.sh); r.setProperty('--av-shirt-shadow', p.shs);
-    r.setProperty('--av-shirt-btn', p.btn);
-    document.getElementById('p-bg').value = p.bg;
-    document.getElementById('p-pat').value = p.pat;
-    document.getElementById('p-sh').value = p.sh;
-    document.getElementById('p-shs').value = p.shs;
-    document.getElementById('p-btn').value = p.btn;
-    document.body.style.background = dark ? '#141118' : '#faf5fc';
-    document.body.style.color = dark ? '#f2e8f6' : '#261e29';
-    [...tb.children].forEach((b, i) => b.classList.toggle('act', i === cur));
-    mb.textContent = dark ? 'Dark Mode' : 'Light Mode';
-  }}
-  THEMES.forEach((t, i) => {{
-    const b = document.createElement('button'); b.textContent = t.name;
-    b.onclick = () => {{ cur = i; apply(); }}; tb.appendChild(b);
-  }});
-  mb.onclick = () => {{ dark = !dark; apply(); }};
-  [['p-bg','--av-bg'],['p-pat','--av-pattern'],['p-sh','--av-shirt'],['p-shs','--av-shirt-shadow'],['p-btn','--av-shirt-btn'],['p-hr','--av-hair']].forEach(([id, v]) => {{
-    document.getElementById(id).oninput = (e) => r.setProperty(v, e.target.value);
-  }});
-  document.querySelectorAll('input[data-layer]').forEach((cb) => {{
-    cb.onchange = () => {{
-      const g = document.getElementById(cb.dataset.layer);
-      if (g) g.style.opacity = cb.checked ? '1' : '0';
-    }};
-  }});
-  apply();
-</script>
-</body>
-</html>
-"""
-    (OUTPUT_DIR / "preview.html").write_text(html_page, encoding="utf-8")
-
+                vb = cairosvg.svg2png(url=str(vt_p), output_width=t, output_height=t)
+                with tempfile.NamedTemporaryFile(suffix=".png",delete=False) as tf: tf.write(vb); vp=tf.name
+                try: tiles.append(("VTracer Full", ct(np.asarray(Image.open(vp).convert("RGB")))))
+                finally: os.remove(vp)
+            except Exception: pass
+        for lbl, bg, pat, sh in [("Purple D","#644667","#e0bbe1","#2b3248"),("Blue D","#354c7b","#aec6ff","#1e3050"),("Green L","#abeab9","#2f6a43","#255237"),("Amber D","#694700","#f1c37c","#47300d"),("Mono D","#3d3d3d","#b5b5b5","#1c1c1c")]:
+            ov = lambda li,b=bg,p=pat,s=sh: b if li["family"]=="bg" else (mix(p,b,max(.45,1-li["shade_idx"]*.24)) if li["family"]=="pattern" else (mix(s,"#0b0e16",max(.42,1-li["shade_idx"]*.22)) if li["family"]=="shirt" else (mix(s,"#ffffff",.62) if li["family"]=="shirt_btn" else li["color"])))
+            tiles.append((lbl, ct(render_svg(svg_txt, ll, ov, t))))
+        cols, rows = 4, (len(tiles)+3)//4
+        im = Image.new("RGB",(cols*t+(cols+1)*pd, rows*(t+28)+(rows+1)*pd),(18,16,22)); dr = ImageDraw.Draw(im)
+        for i,(lbl,ti) in enumerate(tiles): r,c=divmod(i,cols); x,y=pd+c*(t+pd),pd+r*(t+28+pd); im.paste(ti.convert("RGB"),(x,y)); dr.text((x+10,y+t+6),lbl,fill=(240,232,244))
+        im.save(OUTPUT_DIR/"preview-compare.png")
+    except Exception as e: print(f"[QA] skip: {e}")
+    (OUTPUT_DIR/"report.json").write_text(json.dumps(rep, indent=2), encoding="utf-8")
+    if sp := os.environ.get("GITHUB_STEP_SUMMARY",""):
+        with open(sp,"a",encoding="utf-8") as sf:
+            sf.write(f"## Avatar v3 Summary\n- SSIM: `{rep['ssim']}` | Layers: `{rep['layers']}` | Paths: `{rep['paths']}`\n\n|#|Layer|Family|Paths|Hex|\n|---:|:---|:---|---:|:---|\n")
+            sf.writelines(f"|{l['index']}|`{l['name']}`|{l['family']}|{l['pieceCount']}|`{l['defaultColor']}`|\n" for l in man["layers"])
+    gc = lambda f, fb: next((x["color"] for x in ll if f(x)), fb)
+    bg_h, pt_h, sh_h, bt_h, hr_h = gc(lambda x:x["name"]=="bg","#e4c8ff"), gc(lambda x:x["family"]=="pattern","#c49eee"), gc(lambda x:x["family"]=="shirt","#a2bef2"), gc(lambda x:x["family"]=="shirt_btn","#c4d8f8"), gc(lambda x:x["name"]=="hair-base","#08080a")
+    trs = ",".join(f'{{n:{n!r},l:{{b:{lpc!r},p:{mix(lp,lpc,.42)!r},s:{mix(lp,"#1a2030",.58)!r},t:{mix(lp,"#ffffff",.48)!r}}},d:{{b:{dpc!r},p:{mix(dp,dpc,.48)!r},s:{mix(dsc,"#101622",.72)!r},t:{mix(dp,dsc,.55)!r}}}}}' for n,lp,lpc,dp,dpc,dsc in THEMES)
+    cks = "".join(f'<label class="c"><input type="checkbox" checked data-l="layer-{l["name"]}"><i style="background:{l["defaultColor"]}"></i>{l["name"]} ({l["pieceCount"]})</label>' for l in man["layers"])
+    (OUTPUT_DIR/"preview.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Avatar v3 Inspector</title>
+<style>:root{{--av-bg:{bg_h};--av-pattern:{pt_h};--av-shirt:{sh_h};--av-shirt-btn:{bt_h};--av-hair-base:{hr_h}}}body{{margin:0;padding:18px;font-family:system-ui,sans-serif;background:#141118;color:#f2e8f6;display:flex;flex-direction:column;align-items:center;gap:12px}}.st{{width:min(320px,82vw);aspect-ratio:1;border-radius:50%;overflow:hidden}}.st svg{{width:100%;height:100%;display:block}}.st svg *{{transition:fill .25s,opacity .2s}}.r{{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:740px}}button{{border:0;border-radius:99px;padding:7px 13px;background:#2b2333;color:#f2e8f6;font-weight:600;cursor:pointer}}button.a{{background:#e0bbe1;color:#361c3a}}.g{{display:grid;grid-template-columns:repeat(auto-fill,minmax(160px,1fr));gap:6px;width:min(740px,100%);background:#1e1824;padding:12px;border-radius:16px}}.c{{display:flex;align-items:center;gap:6px;font-size:12px;background:#2b2333;padding:5px 8px;border-radius:8px}}.c i{{width:12px;height:12px;border-radius:3px;border:1px solid #fff3}}</style></head>
+<body><div class="st">{svg_txt}</div><div class="r"><button id="m" class="a">Dark</button></div><div class="r" id="th"></div>
+<div class="r"><label>BG <input type="color" id="pb" value="{bg_h}"></label><label>Pat <input type="color" id="pp" value="{pt_h}"></label><label>Shirt <input type="color" id="ps" value="{sh_h}"></label><label>Btn <input type="color" id="pt" value="{bt_h}"></label></div>
+<div class="g">{cks}</div><script>const T=[{trs}];let d=1,i=0,R=document.documentElement.style,tb=document.getElementById("th"),mb=document.getElementById("m");
+function ap(){{let p=T[i][d?"d":"l"];R.setProperty("--av-bg",p.b);R.setProperty("--av-pattern",p.p);R.setProperty("--av-shirt",p.s);R.setProperty("--av-shirt-btn",p.t);document.getElementById("pb").value=p.b;document.getElementById("pp").value=p.p;document.getElementById("ps").value=p.s;document.getElementById("pt").value=p.t;document.body.style.background=d?"#141118":"#faf5fc";document.body.style.color=d?"#f2e8f6":"#261e29";[...tb.children].forEach((b,k)=>b.classList.toggle("a",k===i));mb.textContent=d?"Dark":"Light"}}
+T.forEach((t,k)=>{{let b=document.createElement("button");b.textContent=t.n;b.onclick=()=>{{i=k;ap()}};tb.appendChild(b)}});mb.onclick=()=>{{d^=1;ap()}};
+[["pb","--av-bg"],["pp","--av-pattern"],["ps","--av-shirt"],["pt","--av-shirt-btn"]].forEach(([id,v])=>document.getElementById(id).oninput=e=>R.setProperty(v,e.target.value));
+document.querySelectorAll("input[data-l]").forEach(c=>c.onchange=()=>{{let g=document.getElementById(c.dataset.l);if(g)g.style.opacity=c.checked?1:0}});ap()</script></body></html>""", encoding="utf-8")
 
 def main():
-    t0 = time.time()
-    OUTPUT_DIR.mkdir(parents=True, exist_ok=True)
-    LAYERS_DIR.mkdir(parents=True, exist_ok=True)
-    DEBUG_DIR.mkdir(parents=True, exist_ok=True)
-
-    src_path = find_source_image()
-    print(f"[Input] {src_path} | WORK_SIZE={WORK_SIZE}px | lxml={HAS_LXML}")
-    rgba = Image.open(src_path).convert("RGBA")
-    raw_hi = np.asarray(rgba.resize((WORK_SIZE, WORK_SIZE), Image.Resampling.LANCZOS), dtype=np.uint8)
-    valid = raw_hi[..., 3] > 128
-    rgb = prep_flat_upscale(raw_hi[..., :3])
-
-    lab = rgb2lab(rgb.astype(np.float32) / 255.0)
-    L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
-    C = np.hypot(A, B)
-
-    # 1. Dual-model AI cutout + border-only background check
-    person = segment_person_ensemble(rgb, valid)
-    bg_region = valid & (~person)
-    Image.fromarray(np.where(person, 255, 0).astype(np.uint8), mode="L").save(DEBUG_DIR / "00_person_matte.png")
-
-    # 2. Background base vs individual wavy contour lines/loops
-    bg_idx = np.flatnonzero(bg_region)
-    bg_pattern = np.zeros((WORK_SIZE, WORK_SIZE), dtype=bool)
-    bg_hex, pat_hex = "#e4c8ff", "#c49eee"
-    if bg_idx.size > 300:
-        res = split_lstar_2(lab.reshape(-1, 3)[bg_idx], min_minor_frac=0.04, min_delta_l=3.0)
-        if res is not None:
-            pat_local = res if float(res.mean()) <= 0.48 else (~res)
-            pf = np.zeros(WORK_SIZE * WORK_SIZE, dtype=bool)
-            pf[bg_idx[pat_local]] = True
-            bg_pattern = clean_bool(pf.reshape(WORK_SIZE, WORK_SIZE), min_obj=max(28, WORK_SIZE // 32))
-            bg_hex = median_hex(rgb, bg_region & (~bg_pattern), bg_hex)
-            pat_hex = median_hex(rgb, bg_pattern, pat_hex)
-        else:
-            bg_hex = median_hex(rgb, bg_region, bg_hex)
-
-    # 3. Spatial zones inside character bounding box
-    ys, xs = np.where(person)
-    y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
-    ph, pw = max(1, y1 - y0), max(1, x1 - x0)
-    yy, xx = np.mgrid[0:WORK_SIZE, 0:WORK_SIZE]
-    upper_hair_zone = person & (yy < y0 + ph * 0.52)
-    eye_zone = person & (yy > y0 + ph * 0.25) & (yy < y0 + ph * 0.48) & (xx > x0 + pw * 0.22) & (xx < x0 + pw * 0.78)
-    mouth_zone = person & (yy > y0 + ph * 0.48) & (yy < y0 + ph * 0.61) & (xx > x0 + pw * 0.34) & (xx < x0 + pw * 0.66)
-    torso_zone = person & (yy > y0 + ph * 0.62)
-
-    # 4. Separate thick solid hair-base vs thin facial/collar/shirt ink-outline
-    all_dark = clean_bool(person & ((L < 8.0) | ((L < 14.5) & (C < 9.5))), min_obj=24)
-    open_r = max(6, int(round(WORK_SIZE * 0.008)))
-    thick_seed = ndimage.binary_opening(all_dark, structure=disk(open_r)) & upper_hair_zone
-    hair_base = thick_seed.copy()
-    hair_allow = ndimage.binary_dilation(thick_seed, iterations=int(max(12, WORK_SIZE * 0.017))) & upper_hair_zone
-    for _ in range(int(max(12, WORK_SIZE * 0.017))):
-        nxt = ndimage.binary_dilation(hair_base, iterations=1) & all_dark & hair_allow
-        if np.array_equal(nxt, hair_base):
-            break
-        hair_base = nxt
-    ink_outline = all_dark & (~ndimage.binary_erosion(hair_base, iterations=1))
-
-    near_hair = ndimage.binary_dilation(hair_base, iterations=int(max(10, WORK_SIZE * 0.012)))
-    hair_hi = clean_bool(
-        upper_hair_zone & (~hair_base) & (~ink_outline) & near_hair & (L >= 8.0) & (L <= 46.0) & (C < 15.0),
-        min_obj=max(24, WORK_SIZE // 28),
-    )
-
-    # 5. Eyes: dark brown iris, white sclera, tiny specular catchlight glints
-    eye_iris = clean_bool(eye_zone & (~ink_outline) & (~hair_base) & (L < 36.0) & (A > 2.5), min_obj=max(20, WORK_SIZE // 32))
-    bright_eye = eye_zone & (~ink_outline) & (~hair_base) & (~eye_iris) & (L > 84.0) & (C < 14.0)
-    elbl, en = ndimage.label(bright_eye)
-    eye_white = np.zeros_like(bright_eye)
-    eye_glint = np.zeros_like(bright_eye)
-    glint_max = int(WORK_SIZE * WORK_SIZE * 0.00018)
-    for eid in range(1, en + 1):
-        comp = elbl == eid
-        cnt = int(comp.sum())
-        if cnt >= glint_max:
-            eye_white |= comp
-        elif cnt >= max(10, int(WORK_SIZE * WORK_SIZE * 0.000006)):
-            eye_glint |= comp
-
-    # 6. Skin base, shadows & subtle lips
-    skin_all = clean_bool(
-        person & (~hair_base) & (~ink_outline) & (~hair_hi) & (~eye_white) & (~eye_glint) & (~eye_iris)
-        & (A > 2.5) & (B > 4.0) & (L > 40.0) & (yy < y0 + ph * 0.80),
-        min_obj=max(80, WORK_SIZE // 10), close_r=1,
-    )
-    lips = clean_bool(mouth_zone & skin_all & (A > 13.0), min_obj=max(30, WORK_SIZE // 24))
-    skin_no_lips = skin_all & (~lips)
-    skin_shadow = np.zeros((WORK_SIZE, WORK_SIZE), dtype=bool)
-    sk_idx = np.flatnonzero(skin_no_lips)
-    if sk_idx.size > 350:
-        res = split_lstar_2(lab.reshape(-1, 3)[sk_idx], min_minor_frac=0.04, min_delta_l=5.0)
-        if res is not None:
-            sf = np.zeros(WORK_SIZE * WORK_SIZE, dtype=bool)
-            sf[sk_idx[~res]] = True
-            skin_shadow = clean_bool(sf.reshape(WORK_SIZE, WORK_SIZE), min_obj=max(60, WORK_SIZE // 14))
-
-    # 7. Shirt/Kurta base, collar/fold shadows & placket buttons
-    shirt_all = clean_bool(
-        torso_zone & (~hair_base) & (~ink_outline) & (~hair_hi) & (~skin_all) & (~eye_white),
-        min_obj=max(140, WORK_SIZE // 8), close_r=1,
-    )
-    shirt_shadow = np.zeros((WORK_SIZE, WORK_SIZE), dtype=bool)
-    shirt_buttons = np.zeros((WORK_SIZE, WORK_SIZE), dtype=bool)
-    if shirt_all.any():
-        placket = shirt_all & (np.abs(xx - (x0 + x1) * 0.5) < pw * 0.085)
-        sh_med_L = float(np.median(L[shirt_all]))
-        shirt_buttons = clean_bool(placket & (L > sh_med_L + 5.5), min_obj=max(20, WORK_SIZE // 32))
-        shirt_body = shirt_all & (~shirt_buttons)
-        b_idx = np.flatnonzero(shirt_body)
-        if b_idx.size > 400:
-            res = split_lstar_2(lab.reshape(-1, 3)[b_idx], min_minor_frac=0.05, min_delta_l=4.0)
-            if res is not None:
-                sf = np.zeros(WORK_SIZE * WORK_SIZE, dtype=bool)
-                sf[b_idx[~res]] = True
-                shirt_shadow = clean_bool(sf.reshape(WORK_SIZE, WORK_SIZE), min_obj=max(90, WORK_SIZE // 10))
-
-    colors = {
-        "bg": bg_hex,
-        "bg-pattern": pat_hex,
-        "shirt-base": median_hex(rgb, shirt_all & (~shirt_shadow) & (~shirt_buttons), "#a2bef2"),
-        "shirt-shadow": median_hex(rgb, shirt_shadow, "#7896cf"),
-        "shirt-buttons": median_hex(rgb, shirt_buttons, "#c4d8f8"),
-        "skin-base": median_hex(rgb, skin_no_lips & (~skin_shadow), "#fee0c6"),
-        "skin-shadow": median_hex(rgb, skin_shadow, "#e4b294"),
-        "lips": median_hex(rgb, lips, "#eebaa6"),
-        "eye-white": median_hex(rgb, eye_white, "#fcfafb"),
-        "eye-iris": median_hex(rgb, eye_iris, "#2c1612"),
-        "eye-glint": median_hex(rgb, eye_glint, "#ffffff"),
-        "hair-base": median_hex(rgb, hair_base, "#08080a"),
-        "hair-highlight": median_hex(rgb, hair_hi, "#2e2c34"),
-        "ink-outline": median_hex(rgb, ink_outline, "#060608"),
-    }
-
-    tr_r = max(2, WORK_SIZE // 680)
-    shirt_fill = ndimage.binary_dilation(shirt_all, iterations=tr_r) & person
-    skin_fill = ndimage.binary_dilation(skin_all, iterations=tr_r) & person
-
-    layer_jobs = [
-        ("bg-pattern",     bg_pattern,    max(35, WORK_SIZE // 32), 14, 1.05, 0.18),
-        ("shirt-base",     shirt_fill,    max(120, WORK_SIZE // 8), 16, 1.00, 0.18),
-        ("shirt-shadow",   shirt_shadow,  max(70, WORK_SIZE // 12), 10, 1.02, 0.18),
-        ("shirt-buttons",  shirt_buttons, max(18, WORK_SIZE // 36),  4, 1.15, 0.15),
-        ("skin-base",      skin_fill,     max(90, WORK_SIZE // 10), 14, 1.00, 0.18),
-        ("skin-shadow",    skin_shadow,   max(45, WORK_SIZE // 16), 10, 1.05, 0.18),
-        ("lips",           lips,          max(28, WORK_SIZE // 24),  6, 1.10, 0.16),
-        ("eye-white",      eye_white,     max(28, WORK_SIZE // 24),  4, 1.10, 0.15),
-        ("eye-iris",       eye_iris,      max(20, WORK_SIZE // 30),  4, 1.15, 0.14),
-        ("eye-glint",      eye_glint,     max(8,  WORK_SIZE // 80),  2, 1.20, 0.12),
-        ("hair-base",      hair_base,     max(100, WORK_SIZE // 10), 8, 0.88, 0.15),
-        ("hair-highlight", hair_hi,       max(26, WORK_SIZE // 26),  6, 1.05, 0.16),
-        ("ink-outline",    ink_outline,   max(18, WORK_SIZE // 36),  4, 0.85, 0.14),
-    ]
-
-    layers_data = {}
-    for name, m, min_a, turd, amax, opt in layer_jobs:
-        pieces = decompose_layer_pieces(m, name, rgb, min_area=min_a, turdsize=turd, alphamax=amax, opttol=opt)
-        layers_data[name] = pieces
-        print(f"[Layer] {name:15s}: {len(pieces):3d} piece(s) | default={colors[name]}")
-
-    svg_out = OUTPUT_DIR / "avatar-dynamic.svg"
-    svg_text = build_master_svg(layers_data, colors)
-    svg_out.write_text(svg_text, encoding="utf-8")
-    run_svgo_if_available(svg_out)
-    svg_text = svg_out.read_text(encoding="utf-8")
-
-    (OUTPUT_DIR / "avatar-android.xml").write_text(build_master_android_xml(layers_data, colors), encoding="utf-8")
-    manifest = export_standalone_layers(layers_data, colors)
-
-    vtracer_out = OUTPUT_DIR / "avatar-vtracer-full.svg"
-    run_vtracer_reference(rgb, vtracer_out)
-    build_qa_and_previews(raw_hi[..., :3], svg_text, vtracer_out, colors, manifest)
-    build_interactive_html(svg_text, colors, manifest)
-
-    print(f"[Done] {time.time() - t0:.1f}s | {len(manifest['layers'])} layers | {sum(l['pieceCount'] for l in manifest['layers'])} individual XML paths")
-
+    t0 = time.time(); OUTPUT_DIR.mkdir(parents=True, exist_ok=True); LAYERS_DIR.mkdir(parents=True, exist_ok=True); DEBUG_DIR.mkdir(parents=True, exist_ok=True)
+    src = find_src(); print(f"[Input] {src} | WORK={WORK_SIZE} | lxml={HAS_LXML}")
+    raw = np.asarray(Image.open(src).convert("RGBA").resize((WORK_SIZE, WORK_SIZE), Image.Resampling.LANCZOS), np.uint8)
+    valid, rgb = raw[...,3] > 128, prep_flat(raw[...,:3])
+    person = seg_person(rgb, valid)
+    Image.fromarray(np.where(person,255,0).astype(np.uint8),"L").save(DEBUG_DIR/"00_person_matte.png")
+    ll = []
+    for nm, fam, col, si, sc, m, ma, turd, amax, opt in decompose_all(rgb, valid, person):
+        pcs = [] if m is None else trace_pieces(m, nm, rgb, ma, turd, amax, opt)
+        if nm == "bg" or pcs:
+            ll.append({"name":nm,"family":fam,"color":col,"shade_idx":si,"shade_cnt":sc,"pieces":pcs})
+            print(f"[Shade] {nm:14s}: {1 if nm=='bg' else len(pcs):3d} path(s) | {col}")
+    svg_txt, man = write_outputs(ll)
+    vt_p = OUTPUT_DIR/"avatar-vtracer-full.svg"; run_vtracer(rgb, vt_p)
+    write_qa_html(raw[...,:3], svg_txt, ll, vt_p, man)
+    print(f"[Done] {time.time()-t0:.1f}s | {len(man['layers'])} shade layers | {sum(l['pieceCount'] for l in man['layers'])} paths")
 
 if __name__ == "__main__":
     main()
