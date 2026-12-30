@@ -1,9 +1,9 @@
-name: Build Hybrid Avatar (PNG Head + SVG BG/Shirt)
+name: Fix Hair Fringe & Rebuild Hybrid Avatar
 
 on:
   push:
     paths:
-      - ".github/workflows/build-hybrid-avatar.yml"
+      - ".github/workflows/fix-hair-fringe.yml"
       - "input/**"
   workflow_dispatch:
     inputs:
@@ -24,19 +24,19 @@ permissions:
   contents: write
 
 jobs:
-  build-hybrid:
+  build-hybrid-clean:
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Write scripts/build_hybrid_avatar.py
+      - name: Write upgraded scripts/build_hybrid_avatar.py (zero-fringe hair)
         run: |
           mkdir -p scripts
           cat << 'PYEOF' > scripts/build_hybrid_avatar.py
           #!/usr/bin/env python3
-          """Hybrid Avatar: Lossless Head/Hair/Lips/Neck + Black Shirt-Ink PNG over Dynamic XML/SVG BG, Pattern & Shirt."""
+          """Hybrid Avatar v2: Zero-fringe lossless Head/Hair/Neck/Lips + Black Shirt-Ink PNG over Dynamic XML/SVG BG, Pattern & Shirt."""
           import base64, json, os, re, subprocess, tempfile, time
           from concurrent.futures import ThreadPoolExecutor
           from pathlib import Path
@@ -81,6 +81,7 @@ jobs:
           ]
 
           ltag = lambda t: t.rsplit("}", 1)[-1] if isinstance(t, str) else ""
+          def hex_to_rgb(h): return np.array([int(h[i:i+2], 16) for i in (1, 3, 5)], np.float32)
           def mix(h1, h2, w):
               a, b = [int(h1[i:i+2],16) for i in (1,3,5)], [int(h2[i:i+2],16) for i in (1,3,5)]
               return "#" + "".join(f"{max(0,min(255,round(x*w+y*(1-w)))):02x}" for x, y in zip(a, b))
@@ -162,22 +163,149 @@ jobs:
                   if m.any(): out.append((m, med_hex(rgb, m), float(pts[sel,0].mean())))
               return sorted(out, key=lambda x: x[2], reverse=True)
 
+          def defringe_despill_hair(hd_rgba, bg_reg, is_skin, bg_rgb, pat_rgb, y0, ph, W, H):
+              """Strip ALL lavender/pink fringes, trapped spike pockets, and despill purple tint in hair to neutral charcoal."""
+              rgb = hd_rgba[..., :3].astype(np.float32)
+              alpha = hd_rgba[..., 3].astype(np.float32)
+              lab = rgb2lab(rgb / 255.0)
+              L, A, B = lab[..., 0], lab[..., 1], lab[..., 2]
+              C = np.hypot(A, B)
+
+              bg_lab = rgb2lab(np.array([[bg_rgb / 255.0]], np.float32))[0, 0]
+              pat_lab = rgb2lab(np.array([[pat_rgb / 255.0]], np.float32))[0, 0]
+              bg_L = float(bg_lab[0])
+              ref = pat_lab if np.hypot(pat_lab[1], pat_lab[2]) > np.hypot(bg_lab[1], bg_lab[2]) else bg_lab
+              ref_C = max(1e-3, float(np.hypot(ref[1], ref[2])))
+              dir_a, dir_b = float(ref[1]) / ref_C, float(ref[2]) / ref_C
+              proj_bg = A * dir_a + B * dir_b
+
+              # Tight face-only eye protection from central warm skin oval (never wide shoulder bbox)
+              yy, xx = np.mgrid[0:H, 0:W]
+              up_sk = is_skin & (yy < y0 + ph * 0.65)
+              ul, un = ndimage.label(up_sk)
+              if un > 0:
+                  usz = ndimage.sum(up_sk, ul, range(1, un + 1))
+                  face_m = ul == (int(np.argmax(usz)) + 1)
+              else:
+                  face_m = up_sk
+              if face_m.any():
+                  fys, fxs = np.where(face_m)
+                  fy0, fy1, fx0, fx1 = int(fys.min()), int(fys.max()), int(fxs.min()), int(fxs.max())
+                  fh, fw = max(1, fy1 - fy0), max(1, fx1 - fx0)
+                  eye_box = (
+                      (yy > fy0 + fh * 0.16) & (yy < fy0 + fh * 0.56)
+                      & (xx > fx0 + fw * 0.12) & (xx < fx1 - fw * 0.12)
+                      & (~ndimage.binary_dilation(bg_reg, iterations=max(16, W // 64)))
+                  )
+              else:
+                  eye_box = np.zeros((H, W), bool)
+
+              safe = is_skin | eye_box
+              head_active = (alpha > 0) & (~safe) & (yy < y0 + ph * 0.66)
+              outer_rim = (alpha > 0) & (~safe) & (yy < y0 + ph * 0.78) & ndimage.binary_dilation(bg_reg, iterations=max(10, W // 110))
+              zone = head_active | outer_rim
+
+              d_bg = np.linalg.norm(rgb - bg_rgb[None, None, :], axis=-1)
+              d_pat = np.linalg.norm(rgb - pat_rgb[None, None, :], axis=-1)
+              min_d = np.minimum(d_bg, d_pat)
+              min_ab = np.minimum(np.hypot(A - bg_lab[1], B - bg_lab[2]), np.hypot(A - pat_lab[1], B - pat_lab[2]))
+              ink_c = np.array([6.0, 6.0, 8.0], np.float32)
+
+              rem_m = np.zeros((H, W), bool)
+              dsp_m = np.zeros((H, W), bool)
+
+              if bg_L >= 45.0:
+                  # Light lavender/pink bg: ANY bright non-skin bg-tinted pixel -> alpha=0 (fixes opaque L>=58 fringe)
+                  pure_bg = zone & (
+                      ((L >= 52.0) & ((proj_bg > 2.5) | (min_d < 110.0) | (C > 5.0)))
+                      | ((min_ab < 14.0) & (L >= 38.0))
+                  )
+                  alpha[pure_bg] = 0.0
+                  rem_m |= pure_bg
+
+                  near_open = ndimage.binary_dilation(bg_reg | pure_bg, iterations=max(12, W // 96))
+                  aa = zone & (~pure_bg) & near_open & (proj_bg > 2.0) & (L > 10.0) & (L < 58.0)
+                  if aa.any():
+                      ua = np.clip((50.0 - L[aa]) / 40.0, 0.0, 1.0)
+                      cp = np.clip((proj_bg[aa] - 2.5) / 18.0, 0.0, 0.70)
+                      alpha[aa] = np.minimum(alpha[aa], ua * (1.0 - cp * 0.55) * 255.0)
+                      rgb[aa] = ink_c
+                      dsp_m |= aa
+
+                  sweep = outer_rim & (alpha > 0) & (L > 26.0) & (proj_bg > 1.0)
+                  if sweep.any():
+                      alpha[sweep] = np.minimum(alpha[sweep], np.clip((48.0 - L[sweep]) / 22.0, 0.0, 1.0) * 255.0)
+                      rgb[sweep] = ink_c
+                      dsp_m |= sweep
+              else:
+                  # Dark purple/colored bg
+                  pure_bg = zone & (((min_d < 48.0) & (proj_bg > 5.0)) | ((min_ab < 12.0) & (L > 16.0)))
+                  alpha[pure_bg] = 0.0
+                  rem_m |= pure_bg
+
+                  near_open = ndimage.binary_dilation(bg_reg | pure_bg, iterations=max(12, W // 96))
+                  aa = zone & (~pure_bg) & near_open & (proj_bg > 2.2)
+                  if aa.any():
+                      vec = ink_c - bg_rgb; vn2 = max(1.0, float(np.dot(vec, vec)))
+                      pk = np.clip(np.sum((rgb[aa] - bg_rgb) * vec, axis=-1) / vn2, 0.0, 1.0)
+                      closer_p = d_pat[aa] < d_bg[aa]
+                      pk = np.where(closer_p, np.minimum(pk, np.clip((26.0 - L[aa]) / 20.0, 0.0, 1.0)), pk)
+                      alpha[aa] = np.minimum(alpha[aa], pk * 255.0)
+                      rgb[aa] = ink_c
+                      dsp_m |= aa
+
+              # Despill ALL remaining pinkish/purple bounce tint inside hair mass -> neutral charcoal/grey
+              tint = head_active & (alpha > 10.0) & (proj_bg > 1.2)
+              if tint.any():
+                  luma = 0.2126 * rgb[tint, 0] + 0.7152 * rgb[tint, 1] + 0.0722 * rgb[tint, 2]
+                  lc = np.where(luma > 90.0, luma * 0.42, luma)
+                  rgb[tint, 0] = lc
+                  rgb[tint, 1] = lc
+                  rgb[tint, 2] = np.minimum(255.0, lc + 1.5)
+                  dsp_m |= tint
+
+              # Drop faint alpha dust & tiny disconnected hair-fringe islands
+              alpha[alpha < 20.0] = 0.0
+              opq = alpha > 20.0
+              ll, ln = ndimage.label(opq)
+              if ln > 1:
+                  szs = ndimage.sum(opq, ll, range(1, ln + 1))
+                  main_sz = float(np.max(szs))
+                  keep = [i + 1 for i, sz in enumerate(szs) if sz >= max(16, main_sz * 0.002)]
+                  dust = opq & (~np.isin(ll, keep))
+                  alpha[dust] = 0.0
+                  rem_m |= dust
+
+              out = np.zeros_like(hd_rgba)
+              out[..., :3] = np.clip(rgb, 0, 255).astype(np.uint8)
+              out[..., 3] = np.clip(alpha, 0, 255).astype(np.uint8)
+              print(f"[Defringe] Removed {int(rem_m.sum()):,} bg-fringe px | Despilled {int(dsp_m.sum()):,} hair-tint px")
+              return out, rem_m, dsp_m
+
           def build_hybrid(rgb, raw_p, valid):
               H, W, _ = rgb.shape
               lab = rgb2lab(rgb.astype(np.float32)/255.0); L, A, B = lab[...,0], lab[...,1], lab[...,2]; C = np.hypot(A, B)
-              # 1. Rescue spiky black hair tips + fill interior holes + border-only bg
+              # 1. Silhouette: rescue spiky black hair tips + fill interior holes + border-only bg
               near = ndimage.binary_dilation(raw_p, iterations=max(6, W//180)) & (~raw_p) & valid
               filled = ndimage.binary_fill_holes(raw_p | (near & ((L<14)|((L<24)&(C<12))))) & valid
               bl, bn = ndimage.label(valid & (~filled))
               person = valid & (~np.isin(bl, list((set(bl[0,:])|set(bl[H-1,:])|set(bl[:,0])|set(bl[:,W-1]))-{0}))) if bn > 0 else filled
               bg_reg = valid & (~person)
-              bg_rgb = np.median(rgb[bg_reg], axis=0).astype(np.float32) if bg_reg.any() else np.array([226.,198.,255.])
-              bg_L = float(rgb2lab(np.array([[bg_rgb/255.0]], np.float32))[0,0,0])
-              ink_c = np.array([6.,6.,8.], np.float32); vec = ink_c - bg_rgb; vn2 = max(1.0, float(np.dot(vec, vec)))
+
+              # Sample BOTH background base & wavy pattern colors right away (used by hair defringe)
+              bg_sh = split_shades(bg_reg, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
+              bg_hex, pat_sh = "#e2c6ff", []
+              if bg_sh:
+                  be = max(bg_sh, key=lambda x: int(x[0].sum()))
+                  bg_hex = be[1]
+                  pat_sh = [x for x in bg_sh if x is not be]
+              bg_rgb = hex_to_rgb(bg_hex)
+              pat_rgb = hex_to_rgb(pat_sh[0][1]) if pat_sh else bg_rgb
 
               ys, xs = np.where(person); y0, y1, x0, x1 = int(ys.min()), int(ys.max()), int(xs.min()), int(xs.max())
               ph, pw = max(1, y1-y0), max(1, x1-x0); yy, xx = np.mgrid[0:H, 0:W]
-              # 2. Sample central face skin (keeps face, ears, lips & V-neck skin in lossless PNG)
+
+              # 2. Sample central face skin (protects face, ears, lips & V-neck skin in lossless PNG)
               fs = person & (yy>y0+ph*.30)&(yy<y0+ph*.56)&(xx>x0+pw*.36)&(xx<x0+pw*.64)&(L>42)&(A>2.5)&(B>4)
               if fs.sum() > 200:
                   sm = np.median(lab[fs], axis=0)
@@ -196,7 +324,7 @@ jobs:
                   ssz = ndimage.sum(sh_dom, sl, range(1, sn+1))
                   sh_dom = np.isin(sl, [i+1 for i, s in enumerate(ssz) if s >= float(np.max(ssz))*0.04])
 
-              # 4. Head/Hair/Face/Ears/Eyes/Lips/Neck PNG (never fill over shirt)
+              # 4. Head/Hair/Face/Ears/Eyes/Lips/Neck PNG + deep multi-stage pink/purple defringe & despill
               hmask = person & (~sh_dom)
               up_h = hmask & (yy < y0 + ph*0.68)
               hm_h = ndimage.binary_fill_holes(up_h) & (~up_h) & person & (~sh_dom)
@@ -205,16 +333,14 @@ jobs:
                   hmask |= np.isin(hhl, [i+1 for i,s in enumerate(ndimage.sum(hm_h,hhl,range(1,hhn+1))) if s<=int(H*W*.004)])
               near_sh = ndimage.binary_dilation(sh_dom, iterations=max(4, W//220))
               h_solid = hmask & (~(near_sh & is_dark & (~is_skin) & (yy > y0+ph*0.65)))
-              hd_rgba = np.zeros((H, W, 4), np.uint8); hd_rgba[...,:3] = rgb; ha = np.where(h_solid, 255.0, 0.0)
-              # Color decontamination strictly on exterior hair/head border touching true background
-              rim = ndimage.binary_dilation(bg_reg, iterations=max(4,W//300)) & ndimage.binary_dilation(h_solid, iterations=max(4,W//300)) & (~near_sh) & (yy < y0+ph*.78)
-              if rim.any():
-                  proj = np.sum((rgb[rim].astype(np.float32) - bg_rgb)*vec, axis=-1) / vn2
-                  pc = np.clip((proj - 0.16) / 0.68, 0.0, 1.0)
-                  edge = (~is_skin[rim]) & ((L[rim] < min(58.0, bg_L - 6.0)) if bg_L > 40 else (proj > 0.16))
-                  ha[rim] = np.where(edge, pc*255.0, ha[rim])
-                  hd_rgba[rim,:3] = np.clip(np.where(edge[...,None], ink_c, hd_rgba[rim,:3].astype(np.float32)), 0, 255).astype(np.uint8)
-              hd_rgba[...,3] = np.clip(ha, 0, 255).astype(np.uint8)
+              hd_raw = np.zeros((H, W, 4), np.uint8)
+              hd_raw[..., :3] = rgb
+              hd_raw[..., 3] = np.where(h_solid, 255, 0).astype(np.uint8)
+
+              hd_rgba, rem_m, dsp_m = defringe_despill_hair(hd_raw, bg_reg, is_skin, bg_rgb, pat_rgb, y0, ph, W, H)
+              DBG_DIR.mkdir(parents=True, exist_ok=True)
+              Image.fromarray(np.where(rem_m, 255, 0).astype(np.uint8), "L").save(DBG_DIR/"hair_fringe_removed.png")
+              Image.fromarray(np.where(dsp_m, 255, 0).astype(np.uint8), "L").save(DBG_DIR/"hair_despilled.png")
 
               # 5. Pure-black anti-aliased shirt-ink.png (collar, notch, placket, creases & buttons)
               sh_L = float(np.median(L[sh_cloth])) if sh_cloth.any() else 75.0
@@ -223,18 +349,20 @@ jobs:
               sia[sia < 20] = 0
               sh_ink = np.zeros((H, W, 4), np.uint8); sh_ink[...,:3] = (6,6,8); sh_ink[...,3] = np.clip(sia,0,255).astype(np.uint8)
 
-              # 6. Combined character-fg.png = shirt-ink OVER head-only
+              # 6. Combined character-fg.png = shirt-ink OVER defringed head-only
               hf, sf = hd_rgba[...,3:4].astype(np.float32)/255.0, sh_ink[...,3:4].astype(np.float32)/255.0
               oa = sf + hf*(1.0 - sf)
               char_fg = np.zeros((H, W, 4), np.uint8)
               char_fg[...,:3] = np.clip(np.where(oa>1e-4, (sh_ink[...,:3]*sf + hd_rgba[...,:3]*hf*(1-sf))/np.maximum(oa,1e-4), 0), 0, 255).astype(np.uint8)
               char_fg[...,3] = np.clip(oa[...,0]*255.0, 0, 255).astype(np.uint8)
 
-              # 7. Dynamic SVG plan: ONLY bg, bg-pattern & shirt folds (bleed 3px inside person)
-              bg_sh = split_shades(bg_reg, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
-              bg_hex, pat_sh = "#e4c8ff", []
-              if bg_sh:
-                  be = max(bg_sh, key=lambda x: int(x[0].sum())); bg_hex = be[1]; pat_sh = [x for x in bg_sh if x is not be]
+              # 7. Dynamic SVG plan: ONLY bg, bg-pattern (including newly opened hair-notch pixels) & shirt folds
+              bg_open = bg_reg | rem_m
+              bg_sh2 = split_shades(bg_open, rgb, lab, 3, 0.005, 3.8, max(24, W//32))
+              if bg_sh2:
+                  be2 = max(bg_sh2, key=lambda x: int(x[0].sum()))
+                  bg_hex = be2[1]
+                  pat_sh = [x for x in bg_sh2 if x is not be2]
               sh_rgb = cv2.cvtColor(cv2.bilateralFilter(cv2.cvtColor(rgb, cv2.COLOR_RGB2BGR), 7, 20, 20), cv2.COLOR_BGR2RGB)
               sh_sh = split_shades(sh_cloth, sh_rgb, rgb2lab(sh_rgb.astype(np.float32)/255.0), 3, 0.02, 4.2, max(60, W//12))
               sh_bleed = ndimage.binary_dilation(sh_dom, iterations=max(3, W//300)) & person
@@ -362,7 +490,7 @@ jobs:
 
               LAY_DIR.mkdir(parents=True, exist_ok=True)
               for old in list(LAY_DIR.glob("*.svg")) + list(LAY_DIR.glob("*.xml")): old.unlink()
-              man = {"mode":"hybrid-png-svg","viewBox":[VIEW,VIEW],"pngSize":PNG_SIZE,"pngLayers":["head-only.png","shirt-ink.png","character-fg.png"],"svgLayers":[]}
+              man = {"mode":"hybrid-png-svg-v2","viewBox":[VIEW,VIEW],"pngSize":PNG_SIZE,"pngLayers":["head-only.png","shirt-ink.png","character-fg.png"],"svgLayers":[]}
               for i, li in enumerate(ll, 1):
                   fn = f"{i:02d}_{li['name'].replace('-','_')}"
                   write_svg_xml([li], LAY_DIR/f"{fn}.svg", None)
@@ -377,24 +505,33 @@ jobs:
               try:
                   import cairosvg
                   t, pd = 280, 16; cm = Image.new("L",(t,t),0); ImageDraw.Draw(cm).ellipse((4,4,t-4,t-4),fill=255)
-                  fg_t = Image.fromarray(char_fg,"RGBA").resize((t,t),Image.Resampling.LANCZOS)
-                  hd_t = Image.fromarray(hd_rgba,"RGBA").resize((t,t),Image.Resampling.LANCZOS)
+                  fg_full = Image.fromarray(char_fg, "RGBA")
+                  hd_t = Image.fromarray(hd_rgba,"RGBA").resize((t,t), Image.Resampling.LANCZOS)
                   ct = lambda im: (o:=Image.new("RGBA",(t,t),(18,16,22,255)), o.paste(im,(0,0),cm))[0]
-                  def comp(bg, pat, sh):
+                  def comp_full(bg, pat, sh, sz=t):
                       st = "<style>" + "".join(f".av-{li['name']}{{fill:{bg if li['family']=='bg' else (mix(pat,bg,max(.45,1-li['shade_idx']*.24)) if li['family']=='pattern' else mix(sh,'#0b0e16',max(.42,1-li['shade_idx']*.22)))}}}" for li in ll) + "</style>"
-                      pb = cairosvg.svg2png(bytestring=re.sub(r"<style>[\s\S]*?</style>", lambda _: st, bg_svg, count=1).encode(), output_width=t, output_height=t)
+                      pb = cairosvg.svg2png(bytestring=re.sub(r"<style>[\s\S]*?</style>", lambda _: st, bg_svg, count=1).encode(), output_width=sz, output_height=sz)
                       with tempfile.NamedTemporaryFile(suffix=".png", delete=False) as tf: tf.write(pb); tmp = tf.name
                       try: base = Image.open(tmp).convert("RGBA")
                       finally: os.remove(tmp)
-                      return ct(Image.alpha_composite(base, fg_t))
+                      over = fg_full.resize((sz,sz), Image.Resampling.LANCZOS) if sz != fg_full.size[0] else fg_full
+                      return Image.alpha_composite(base, over)
+                  amber_hi = comp_full("#694700", "#f1c37c", "#47300d", sz=1024)
+                  hair_zoom = amber_hi.crop((180, 30, 844, 480)).resize((t, t), Image.Resampling.LANCZOS)
                   chk = Image.new("RGBA",(t,t),(210,210,216,255)); dc = ImageDraw.Draw(chk)
                   for yy in range(0,t,20):
                       for xx in range(0,t,20):
                           if ((xx//20)+(yy//20))%2: dc.rectangle((xx,yy,xx+19,yy+19),fill=(165,165,175,255))
-                  tiles = [("Original",ct(Image.fromarray(orig_rgb).resize((t,t),Image.Resampling.LANCZOS).convert("RGBA"))),("Head PNG",ct(Image.alpha_composite(chk,hd_t))),
-                           ("Purple D",comp("#644667","#e0bbe1","#2b3248")),("Blue D",comp("#354c7b","#aec6ff","#1e3050")),
-                           ("Green L",comp("#abeab9","#2f6a43","#255237")),("Amber D",comp("#694700","#f1c37c","#47300d")),
-                           ("Coral L",comp("#ffd0cb","#944741","#5a2b28")),("Mono D",comp("#3d3d3d","#b5b5b5","#1c1c1c"))]
+                  tiles = [
+                      ("Amber D (Hair Zoom)", hair_zoom),
+                      ("Head PNG", ct(Image.alpha_composite(chk, hd_t))),
+                      ("Purple D", ct(comp_full("#644667","#e0bbe1","#2b3248"))),
+                      ("Blue D",   ct(comp_full("#354c7b","#aec6ff","#1e3050"))),
+                      ("Green L",  ct(comp_full("#abeab9","#2f6a43","#255237"))),
+                      ("Amber D",  ct(amber_hi.resize((t,t), Image.Resampling.LANCZOS))),
+                      ("Coral L",  ct(comp_full("#ffd0cb","#944741","#5a2b28"))),
+                      ("Mono D",   ct(comp_full("#3d3d3d","#b5b5b5","#1c1c1c"))),
+                  ]
                   sh_im = Image.new("RGB",(4*t+5*pd, 2*(t+28)+3*pd),(18,16,22)); dr = ImageDraw.Draw(sh_im)
                   for i,(lbl,ti) in enumerate(tiles): r,c=divmod(i,4); x,y=pd+c*(t+pd),pd+r*(t+28+pd); sh_im.paste(ti.convert("RGB"),(x,y)); dr.text((x+10,y+t+6),lbl,fill=(240,232,244))
                   sh_im.save(OUT_DIR/"preview-compare.png")
@@ -403,11 +540,11 @@ jobs:
               hd_b64 = base64.b64encode((OUT_DIR/"head-only.png").read_bytes()).decode("ascii")
               si_b64 = base64.b64encode((OUT_DIR/"shirt-ink.png").read_bytes()).decode("ascii")
               gc = lambda f, fb: next((x["color"] for x in ll if f(x)), fb)
-              bg_h, pt_h, sh_h = gc(lambda x:x["family"]=="bg","#e4c8ff"), gc(lambda x:x["family"]=="pattern","#c49eee"), gc(lambda x:x["family"]=="shirt","#a2bef2")
+              bg_h, pt_h, sh_h = gc(lambda x:x["family"]=="bg","#e2c6ff"), gc(lambda x:x["family"]=="pattern","#c29cec"), gc(lambda x:x["family"]=="shirt","#a2bef2")
               trs = ",".join(f'{{n:{n!r},l:{{b:{lpc!r},p:{mix(lp,lpc,.42)!r},s:{mix(lp,"#1a2030",.58)!r}}},d:{{b:{dpc!r},p:{mix(dp,dpc,.48)!r},s:{mix(dsc,"#101622",.72)!r}}}}}' for n,lp,lpc,dp,dpc,dsc in THEMES)
-              (OUT_DIR/"preview.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hybrid Avatar Inspector</title>
+              (OUT_DIR/"preview.html").write_text(f"""<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>Hybrid Avatar v2 Inspector</title>
           <style>:root{{--av-bg:{bg_h};--av-pattern:{pt_h};--av-shirt:{sh_h}}}body{{margin:0;padding:18px;font-family:system-ui,sans-serif;background:#141118;color:#f2e8f6;display:flex;flex-direction:column;align-items:center;gap:12px}}.st{{position:relative;width:min(330px,84vw);aspect-ratio:1;border-radius:50%;overflow:hidden;box-shadow:0 16px 40px #0007;background:repeating-conic-gradient(#555 0% 25%,#333 0% 50%) 0/20px 20px}}.st>*{{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;display:block;transition:opacity .2s}}.st svg *{{transition:fill .25s ease}}.r{{display:flex;flex-wrap:wrap;gap:6px;justify-content:center;max-width:740px}}button{{border:0;border-radius:99px;padding:7px 13px;background:#2b2333;color:#f2e8f6;font-weight:600;cursor:pointer}}button.a{{background:#e0bbe1;color:#361c3a}}label.c{{display:flex;align-items:center;gap:5px;font-size:12.5px;background:#2b2333;padding:6px 10px;border-radius:10px;cursor:pointer}}</style></head>
-          <body><h3 style="margin:0">Hybrid Avatar Inspector</h3><div class="st"><div id="l-svg">{bg_svg}</div><img id="l-hd" src="data:image/png;base64,{hd_b64}" alt="head"><img id="l-si" src="data:image/png;base64,{si_b64}" alt="ink"></div>
+          <body><h3 style="margin:0">Hybrid Avatar v2 Inspector</h3><div class="st"><div id="l-svg">{bg_svg}</div><img id="l-hd" src="data:image/png;base64,{hd_b64}" alt="head"><img id="l-si" src="data:image/png;base64,{si_b64}" alt="ink"></div>
           <div class="r"><button id="m" class="a">Dark</button></div><div class="r" id="th"></div><div class="r"><label>BG <input type="color" id="pb" value="{bg_h}"></label><label>Pat <input type="color" id="pp" value="{pt_h}"></label><label>Shirt <input type="color" id="ps" value="{sh_h}"></label></div>
           <div class="r"><label class="c"><input type="checkbox" checked data-t="l-svg">SVG (BG/Pat/Shirt)</label><label class="c"><input type="checkbox" checked data-t="l-hd">head-only.png</label><label class="c"><input type="checkbox" checked data-t="l-si">shirt-ink.png</label></div>
           <script>const T=[{trs}];let d=1,i=0,R=document.documentElement.style,tb=document.getElementById("th"),mb=document.getElementById("m");
@@ -417,7 +554,7 @@ jobs:
           document.querySelectorAll("input[data-t]").forEach(c=>c.onchange=()=>{{let e=document.getElementById(c.dataset.t);if(e)e.style.opacity=c.checked?1:0}});ap()</script></body></html>""", encoding="utf-8")
               if sp := os.environ.get("GITHUB_STEP_SUMMARY", ""):
                   with open(sp, "a", encoding="utf-8") as sf:
-                      sf.write("## Hybrid Avatar Summary\n- PNGs: `head-only.png`, `shirt-ink.png`, `character-fg.png`\n- XML/SVG: `avatar-bg-shirt.svg`, `avatar-bg-shirt.xml`, `avatar-hybrid.svg`\n\n|#|Layer|Family|Paths|Hex|\n|---:|:---|:---|---:|:---|\n")
+                      sf.write("## Hybrid Avatar v2 (Zero-Fringe Hair) Summary\n- PNGs: `head-only.png`, `shirt-ink.png`, `character-fg.png`\n- XML/SVG: `avatar-bg-shirt.svg`, `avatar-bg-shirt.xml`, `avatar-hybrid.svg`\n\n|#|Layer|Family|Paths|Hex|\n|---:|:---|:---|---:|:---|\n")
                       sf.writelines(f"|{l['index']}|`{l['name']}`|{l['family']}|{l['pieceCount']}|`{l['defaultColor']}`|\n" for l in man["svgLayers"])
               return man
 
@@ -462,23 +599,23 @@ jobs:
       - name: Install Python packages
         run: pip install --no-cache-dir -r requirements.txt
 
-      - name: Build Hybrid Avatar
+      - name: Build Zero-Fringe Hybrid Avatar
         env:
           WORK_SIZE: ${{ inputs.work_size || '2048' }}
           PNG_SIZE: ${{ inputs.png_size || '1024' }}
           CLEAN_CORNER_MARK: ${{ inputs.clean_corner_mark == 'true' && '1' || '0' }}
         run: python3 scripts/build_hybrid_avatar.py
 
-      - name: Upload hybrid bundle & debug masks
+      - name: Upload hybrid bundle & hair defringe debug masks
         uses: actions/upload-artifact@v4
         with:
-          name: avatar-hybrid-bundle
+          name: avatar-hybrid-clean-bundle
           path: |
             output/
             debug_masks/
           retention-days: 14
 
-      - name: Safely commit hybrid outputs
+      - name: Safely commit fixed script & clean outputs
         run: |
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
@@ -490,7 +627,7 @@ jobs:
             fi
           done
           if ! git diff --cached --quiet; then
-            git commit -m "chore: build hybrid avatar (lossless PNG head/ink + dynamic SVG bg/pattern/shirt)"
+            git commit -m "fix: eliminate pink/lavender fringe & despill hair highlights in hybrid avatar"
             git push
           else
             echo "No changes to commit."
