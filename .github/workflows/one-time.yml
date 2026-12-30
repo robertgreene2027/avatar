@@ -1,0 +1,210 @@
+name: One-Time Fix & Build Dynamic Avatar
+
+on:
+  push:
+    paths:
+      - ".github/workflows/fix-and-build-avatar.yml"
+  workflow_dispatch:
+    inputs:
+      work_size:
+        description: "Processing resolution (2048 recommended, 3072 ultra)"
+        required: false
+        default: "2048"
+      clean_corner_mark:
+        description: "Attempt to inpaint tiny bottom-right sparkle mark (true/false)"
+        required: false
+        default: "false"
+      export_element_files:
+        description: "Export separate SVG file for every single tiny piece"
+        required: false
+        default: "true"
+
+permissions:
+  contents: write
+
+jobs:
+  fix-and-build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Auto-patch scripts/build_avatar.py (fix VTracer fallback)
+        run: |
+          python3 - << 'PYEOF'
+          import ast
+          import py_compile
+          from pathlib import Path
+
+          path = Path("scripts/build_avatar.py")
+          if not path.exists():
+              raise FileNotFoundError(f"Missing {path} in repository!")
+
+          src = path.read_text(encoding="utf-8")
+          lines = src.splitlines(keepends=True)
+
+          new_func = """def run_vtracer_reference(src_rgb_u8: np.ndarray, out_path: Path) -> bool:
+              try:
+                  import vtracer
+              except ImportError as exc:
+                  print(f"[VTracer] Import failed: {exc}")
+                  return False
+
+              try:
+                  with tempfile.TemporaryDirectory() as td:
+                      in_png = Path(td) / "in.png"
+                      raw_svg = Path(td) / "raw.svg"
+                      Image.fromarray(
+                          cv2.resize(src_rgb_u8, (1024, 1024), interpolation=cv2.INTER_AREA),
+                          mode="RGB",
+                      ).save(in_png)
+                      fn = vtracer.convert_image_to_svg_py
+                      desired = {
+                          "colormode": "color",
+                          "hierarchical": "stacked",
+                          "mode": "spline",
+                          "filter_speckle": 4,
+                          "color_precision": 7,
+                          "layer_difference": 10,
+                          "corner_threshold": 55,
+                          "length_threshold": 3.5,
+                          "max_iterations": 12,
+                          "splice_threshold": 45,
+                          "path_precision": 2,
+                      }
+
+                      called = False
+                      try:
+                          sig = inspect.signature(fn)
+                          kwargs = {k: v for k, v in desired.items() if k in sig.parameters}
+                          if kwargs:
+                              fn(str(in_png), str(raw_svg), **kwargs)
+                              called = True
+                      except Exception as exc:
+                          print(f"[VTracer] signature/kwargs failed ({type(exc).__name__}: {exc})")
+
+                      if not called:
+                          try:
+                              fn(str(in_png), str(raw_svg), **desired)
+                              called = True
+                          except Exception as exc:
+                              print(f"[VTracer] direct kwargs failed ({type(exc).__name__}: {exc})")
+
+                      if not called:
+                          try:
+                              fn(str(in_png), str(raw_svg), colormode="color", mode="spline")
+                              called = True
+                          except Exception as exc:
+                              print(f"[VTracer] minimal kwargs failed ({type(exc).__name__}: {exc})")
+
+                      if not called:
+                          fn(str(in_png), str(raw_svg))
+
+                      if not raw_svg.exists() or raw_svg.stat().st_size == 0:
+                          print("[VTracer] Output SVG was not created.")
+                          return False
+
+                      try:
+                          from scour import scour
+                          opts = scour.sanitizeOptions()
+                          opts.strip_comments = True
+                          opts.digits = 2
+                          opts.indent_type = "none"
+                          out_path.write_text(
+                              scour.scourString(raw_svg.read_text(encoding="utf-8"), opts),
+                              encoding="utf-8",
+                          )
+                      except Exception:
+                          out_path.write_text(raw_svg.read_text(encoding="utf-8"), encoding="utf-8")
+
+                  print(f"[VTracer] Saved {out_path} ({out_path.stat().st_size:,} bytes)")
+                  return True
+              except Exception as exc:
+                  print(f"[VTracer] Skipped ({type(exc).__name__}): {exc}")
+                  return False
+          """
+
+          tree = ast.parse(src, filename=str(path))
+          target = next(
+              (n for n in tree.body if isinstance(n, ast.FunctionDef) and n.name == "run_vtracer_reference"),
+              None,
+          )
+          if target is None:
+              print("[Patch] run_vtracer_reference() not found — skipping script patch.")
+          else:
+              start_idx = target.decorator_list[0].lineno - 1 if target.decorator_list else target.lineno - 1
+              end_idx = target.end_lineno
+              tail = "".join(lines[end_idx:]).lstrip("\r\n")
+              sep = "\n\n" if tail else ""
+              updated = "".join(lines[:start_idx]) + new_func + sep + tail
+              if updated == src:
+                  print("[Patch] scripts/build_avatar.py already up to date.")
+              else:
+                  path.write_text(updated, encoding="utf-8")
+                  py_compile.compile(str(path), doraise=True)
+                  print(f"[Patch] Updated run_vtracer_reference() cleanly (lines {start_idx + 1}-{end_idx}).")
+          PYEOF
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+
+      - name: Set up Node.js & SVGO
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Cache rembg AI models (~/.u2net)
+        uses: actions/cache@v4
+        with:
+          path: ~/.u2net
+          key: rembg-v2-models
+
+      - name: Install system libraries (potrace + cairo + svgo)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y --no-install-recommends potrace libcairo2 libpangocairo-1.0-0
+          npm install -g svgo || echo "SVGO install skipped; using clean lxml XML."
+
+      - name: Install Python stack
+        run: pip install --no-cache-dir -r requirements.txt
+
+      - name: Run fixed Avatar Vectorizer v2
+        env:
+          INPUT_DIR: input
+          OUTPUT_DIR: output
+          DEBUG_DIR: debug_masks
+          WORK_SIZE: ${{ inputs.work_size || '2048' }}
+          CLEAN_CORNER_MARK: ${{ inputs.clean_corner_mark == 'true' && '1' || '0' }}
+          EXPORT_ELEMENT_FILES: ${{ inputs.export_element_files == 'false' && '0' || '1' }}
+        run: python3 scripts/build_avatar.py
+
+      - name: Upload full bundle (master XML/SVG, per-layer, per-element & debug masks)
+        uses: actions/upload-artifact@v4
+        with:
+          name: avatar-vector-v2-bundle
+          path: |
+            output/
+            debug_masks/
+          retention-days: 14
+
+      - name: Safely commit fixed script & generated outputs
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          for p in scripts/build_avatar.py output/avatar-dynamic.svg output/avatar-android.xml output/avatar-vtracer-full.svg output/layers output/preview-compare.png output/preview.html output/report.json; do
+            if [ -e "$p" ]; then
+              git add "$p"
+            else
+              echo "Skipping missing optional output: $p"
+            fi
+          done
+          if ! git diff --cached --quiet; then
+            git commit -m "chore: auto-fix VTracer fallback & build v2 vector avatar outputs"
+            git push
+          else
+            echo "No changes to commit."
+          fi
