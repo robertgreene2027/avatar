@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <color name="av_bg">#f5c5f7</color>
+  <color name="av_bg_pattern_1">#d0a2d2</color>
+  <color name="av_bg_pattern_2">#bc90be</color>
+  <color name="av_shirt_s1">#d9c9d7</color>
+  <color name="av_shirt_s2">#c4aec3</color>
+</resources>

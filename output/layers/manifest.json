@@ -1,5 +1,5 @@
 {
-  "mode": "hybrid-png-svg-v2",
+  "mode": "hybrid-square-dual-theme-v3",
   "viewBox": [
     1024,
     1024
@@ -10,37 +10,55 @@
     "shirt-ink.png",
     "character-fg.png"
   ],
+  "themeFiles": [
+    "avatar-bg-shirt.svg",
+    "avatar-hybrid.svg",
+    "avatar-theme.css",
+    "avatar-bg-shirt.xml",
+    "avatar-bg-shirt-dark.xml",
+    "avatar-bg-shirt-themed.xml",
+    "values/colors.xml",
+    "values-night/colors.xml"
+  ],
   "svgLayers": [
     {
       "index": 1,
       "name": "bg",
       "family": "bg",
-      "defaultColor": "#dfbbfe",
-      "cssFill": "var(--av-bg, #dfbbfe)",
+      "lightDefault": "#f5c5f7",
+      "darkDefault": "#553c58",
       "pieceCount": 1
     },
     {
       "index": 2,
-      "name": "bg-pattern",
+      "name": "bg-pattern-1",
       "family": "pattern",
-      "defaultColor": "#c284fc",
-      "cssFill": "var(--av-pattern-1, color-mix(in srgb, var(--av-pattern, #c284fc) 100%, var(--av-bg, #000)))",
-      "pieceCount": 45
+      "lightDefault": "#d0a2d2",
+      "darkDefault": "#8e6e90",
+      "pieceCount": 12
     },
     {
       "index": 3,
-      "name": "shirt-s1",
-      "family": "shirt",
-      "defaultColor": "#a6baee",
-      "cssFill": "var(--av-shirt, #a6baee)",
-      "pieceCount": 1
+      "name": "bg-pattern-2",
+      "family": "pattern",
+      "lightDefault": "#bc90be",
+      "darkDefault": "#a280a4",
+      "pieceCount": 46
     },
     {
       "index": 4,
+      "name": "shirt-s1",
+      "family": "shirt",
+      "lightDefault": "#d9c9d7",
+      "darkDefault": "#6b566c",
+      "pieceCount": 1
+    },
+    {
+      "index": 5,
       "name": "shirt-s2",
       "family": "shirt",
-      "defaultColor": "#7c90ce",
-      "cssFill": "var(--av-shirt-s2, color-mix(in srgb, var(--av-shirt, #7c90ce) 78%, #0b0e16))",
+      "lightDefault": "#c4aec3",
+      "darkDefault": "#554356",
       "pieceCount": 16
     }
   ]
