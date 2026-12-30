@@ -1,5 +1,5 @@
 {
-  "mode": "hybrid-png-svg",
+  "mode": "hybrid-png-svg-v2",
   "viewBox": [
     1024,
     1024
@@ -25,7 +25,7 @@
       "family": "pattern",
       "defaultColor": "#c284fc",
       "cssFill": "var(--av-pattern-1, color-mix(in srgb, var(--av-pattern, #c284fc) 100%, var(--av-bg, #000)))",
-      "pieceCount": 42
+      "pieceCount": 45
     },
     {
       "index": 3,
